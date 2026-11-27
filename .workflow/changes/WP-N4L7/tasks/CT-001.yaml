@@ -1,0 +1,19 @@
+id: CT-001
+title: 몬스터 공용 애니메이션 입력 제공
+goal: |
+  ULB_MonsterAnimInstance : UAnimInstance를 추가하고 void NativeUpdateAnimation(float DeltaSeconds) override에서 Super 호출 후 TryGetPawnOwner()를 ALB_MonsterBase로 확인한다.
+  AnimBP에 읽기 전용 float GroundSpeed와 bool bIsDead를 제공한다. 실제 Velocity.Size2D()와 ALB_MonsterBase::IsDead()를 읽고 유효한 소유 몬스터가 없으면 0/false로 초기화한다.
+  AnimBP Template과 Swarm01 시퀀스·기존 공격 Slot의 연결은 E01 에디터 작업이다. 캐릭터 Tick이나 상태 복제를 추가하지 않는다.
+done_when:
+  - 공용 AnimInstance를 Blueprint 부모로 사용할 수 있다
+  - GroundSpeed와 bIsDead가 기존 상태를 읽으며 무효 소유자에서 기본값으로 돌아간다
+  - 기존 몬스터·AI·공격 Ability 코드에는 변경이 없다
+allow:
+  - Source/LB/Animation/LB_MonsterAnimInstance.h
+  - Source/LB/Animation/LB_MonsterAnimInstance.cpp
+context:
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: E01에서 공용 그래프 상속과 기존 공격 Montage 재생을 확인한다
