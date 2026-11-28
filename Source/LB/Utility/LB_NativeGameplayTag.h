@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "NativeGameplayTags.h"
 
+LB_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Dash);
 
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Team);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Team_Player);

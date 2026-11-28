@@ -3,6 +3,7 @@
 
 #include "Utility/LB_NativeGameplayTag.h"
 
+UE_DEFINE_GAMEPLAY_TAG(TAG_GameplayCue_Dash, "GameplayCue.Dash");
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Team, "Team");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Team_Player, "Team.Player");
