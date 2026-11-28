@@ -15,7 +15,12 @@ void SLB_NeonProgressbar::Construct(const FArguments& InArgs)
 	GlowIntensity = InArgs._GlowIntensity;
 	SlantOffset = InArgs._SlantOffset;
 	IsBarVisible = InArgs._IsBarVisible;
-
+	bUseTrail = InArgs._UseTrail;
+	TrailColor = InArgs._TrailColor;
+	TrailDelay = InArgs._TrailDelay;
+	TrailSpeed = InArgs._TrailSpeed;
+	TrailPercent = FMath::Clamp(Percent.Get(), 0.f, 1.f);
+	
 	WhiteBrush = FCoreStyle::Get().GetBrush("WhiteBrush");
 }
 
@@ -25,12 +30,27 @@ END_SLATE_FUNCTION_BUILD_OPTIMIZATION
 void SLB_NeonProgressbar::SetPercent(TAttribute<float> InPercent)
 {
 	Percent = InPercent;
+	const float NewPercent = FMath::Clamp(Percent.Get(), 0.f, 1.f);
+
+	if (!bUseTrail || NewPercent >= TrailPercent)
+	{
+		// 회복이거나 잔상 꺼짐: 즉시 따라감
+		TrailPercent = NewPercent;
+	}
+	else
+	{
+		// 데미지: 대기 시간 리셋 후 애니메이션 시작
+		TrailHoldRemaining = TrailDelay;
+		if (!TrailTimerHandle.IsValid())
+			TrailTimerHandle = RegisterActiveTimer(0.f, FWidgetActiveTimerDelegate::CreateSP(this, &SLB_NeonProgressbar::TickTrail));
+	}
 	Invalidate(EInvalidateWidgetReason::Paint);
 }
 
 void SLB_NeonProgressbar::SetBarColor(TAttribute<FSlateColor> InBarColor)
 {
 	BarColor = InBarColor;
+	
 	Invalidate(EInvalidateWidgetReason::Paint);
 }
 
@@ -56,6 +76,53 @@ void SLB_NeonProgressbar::SetIsBarVisible(TAttribute<bool> InIsBarVisible)
 {
 	IsBarVisible = InIsBarVisible;
 	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+void SLB_NeonProgressbar::SetTrailSettings(bool bInUseTrail, const FSlateColor& InTrailColor, float InTrailDelay, float InTrailSpeed)
+{
+	bUseTrail = bInUseTrail;
+	TrailColor = InTrailColor;
+	TrailDelay = FMath::Max(0.f, InTrailDelay);
+	TrailSpeed = FMath::Max(0.01f, InTrailSpeed);
+
+	if (!bUseTrail)
+		ResetTrail();
+
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+void SLB_NeonProgressbar::ResetTrail()
+{
+	TrailPercent = FMath::Clamp(Percent.Get(), 0.f, 1.f);
+	TrailHoldRemaining = 0.f;
+
+	if (TrailTimerHandle.IsValid())
+	{
+		UnRegisterActiveTimer(TrailTimerHandle.ToSharedRef());
+		TrailTimerHandle.Reset();
+	}
+
+	Invalidate(EInvalidateWidgetReason::Paint);
+}
+
+EActiveTimerReturnType SLB_NeonProgressbar::TickTrail(double InCurrentTime, float InDeltaTime)
+{
+	if (TrailHoldRemaining > 0.f)
+	{
+		TrailHoldRemaining -= InDeltaTime;
+		return EActiveTimerReturnType::Continue;
+	}
+
+	const float Target = FMath::Clamp(Percent.Get(), 0.f, 1.f);
+	TrailPercent = FMath::FInterpConstantTo(TrailPercent, Target, InDeltaTime, TrailSpeed);
+	Invalidate(EInvalidateWidgetReason::Paint);
+
+	if (TrailPercent > Target + KINDA_SMALL_NUMBER)
+		return EActiveTimerReturnType::Continue;
+
+	TrailPercent = Target;
+	TrailTimerHandle.Reset();
+	return EActiveTimerReturnType::Stop;
 }
 
 
@@ -121,6 +188,31 @@ int32 SLB_NeonProgressbar::OnPaint(
 		OutDrawElements, LayerId, BrushResource, TrackVertices, TrackIndices, nullptr, 0, 0
 	);
 
+	// 1.5 데미지 잔상: 현재값 ~ 잔상값 구간을 단색 평행사변형으로
+	const float TrailValue = FMath::Clamp(TrailPercent, 0.f, 1.f);
+	if (bUseTrail && TrailValue > CurrentPercent)
+	{
+		const float X0 = LocalSize.X * CurrentPercent;
+		const float X1 = LocalSize.X * TrailValue;
+		const FColor TrailColor8 = TrailColor.GetColor(InWidgetStyle).ToFColor(true);
+
+		TArray<FSlateVertex> TrailVerts;
+		TArray<SlateIndex> TrailIndices;
+
+		TrailVerts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(
+			RenderTransform, FVector2f(X0, 0.f), FVector2f(0.f, 0.f), TrailColor8));
+		TrailVerts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(
+			RenderTransform, FVector2f(X1, 0.f), FVector2f(1.f, 0.f), TrailColor8));
+		TrailVerts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(
+			RenderTransform, FVector2f(X1 - CurrentSlant, LocalSize.Y), FVector2f(1.f, 1.f), TrailColor8));
+		TrailVerts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(
+			RenderTransform, FVector2f(X0 - CurrentSlant, LocalSize.Y), FVector2f(0.f, 1.f), TrailColor8));
+
+		TrailIndices.Add(0); TrailIndices.Add(1); TrailIndices.Add(2);
+		TrailIndices.Add(0); TrailIndices.Add(2); TrailIndices.Add(3);
+
+		FSlateDrawElement::MakeCustomVerts(OutDrawElements, LayerId + 1, BrushResource, TrailVerts, TrailIndices, nullptr, 0, 0);
+	}
 
 // 2. 게이지 채우기 (고밀도 네온 슬릿 세그먼트)
 

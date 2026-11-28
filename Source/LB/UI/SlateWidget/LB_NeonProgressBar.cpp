@@ -12,7 +12,11 @@ TSharedRef<SWidget> ULB_NeonProgressBar::RebuildWidget()
 		.TrackColor(FSlateColor(TrackColor))
 		.GlowIntensity(GlowIntensity)
 		.IsBarVisible(bIsBarVisible)
-		.SlantOffset(SlantOffset);
+		.SlantOffset(SlantOffset)
+		.UseTrail(bUseTrail)
+		.TrailColor(FSlateColor(TrailColor))
+		.TrailDelay(TrailDelay)
+		.TrailSpeed(TrailSpeed);;
 
 	return MyProgressBar.ToSharedRef();
 }
@@ -23,12 +27,19 @@ void ULB_NeonProgressBar::SynchronizeProperties()
 
 	if (MyProgressBar.IsValid())
 	{
+		MyProgressBar->SetTrailSettings(bUseTrail, FSlateColor(TrailColor), TrailDelay, TrailSpeed);
 		MyProgressBar->SetPercent(Percent);
 		MyProgressBar->SetBarColor(FSlateColor(BarColor));
 		MyProgressBar->SetGlowIntensity(GlowIntensity);
 		MyProgressBar->SetSlantOffset(SlantOffset);
 		MyProgressBar->SetIsBarVisible(bIsBarVisible);
 	}
+}
+
+void ULB_NeonProgressBar::ResetTrail()
+{
+	if (MyProgressBar.IsValid())
+		MyProgressBar->ResetTrail();
 }
 
 void ULB_NeonProgressBar::SetBarVisibility(bool bInIsVisible)

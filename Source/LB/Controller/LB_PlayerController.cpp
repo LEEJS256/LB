@@ -8,8 +8,10 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Character/LB_PlayerCharacter.h"
 #include "Component/LB_BattleComponent.h"
+#include "Component/LB_ChatComponent.h"
 #include "Controller/LB_MonsterAIController.h"
 #include "Subsystem/LB_DMGFontManager.h"
 #include "UI/LB_PlayerStatus.h"
@@ -18,11 +20,14 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Component/LB_QuickSlotComponent.h"
 #include "Engine/World.h"
+#include "UI/LB_ChatPanel.h"
 
 
 ALB_PlayerController::ALB_PlayerController()
 {
 	DamageNumberManager = CreateDefaultSubobject<ULB_DMGFontManager>(TEXT("DMGFontManager"));
+
+	ChatComponent= CreateDefaultSubobject<ULB_ChatComponent>(TEXT("ChatComponent"));
 }
 
 void ALB_PlayerController::CloseInventory()
@@ -86,6 +91,11 @@ void ALB_PlayerController::SetupInputComponent()
 			EnhancedInputComponent->BindAction(DashAction, ETriggerEvent::Completed, this,
 			                                   &ALB_PlayerController::StopSprint);
 		}
+		if (ChatAction)
+		{
+			EnhancedInputComponent->BindAction(ChatAction, ETriggerEvent::Started, this,
+											   &ALB_PlayerController::OpenChat);
+		}
 		if (DodgeAction)
 		{
 			EnhancedInputComponent->BindAction(DodgeAction, ETriggerEvent::Started, this,
@@ -131,6 +141,7 @@ void ALB_PlayerController::BeginPlay()
 	Set_IATag();
 	InitUI();
 	BindHUD();
+	RefreshTeamHUD();
 	TryBindDungeonGameState();
 }
 
@@ -139,6 +150,7 @@ void ALB_PlayerController::OnRep_PlayerState()
 	Super::OnRep_PlayerState();
 	InitUI();
 	BindHUD();
+	RefreshTeamHUD();
 	TryBindDungeonGameState();
 }
 
@@ -206,6 +218,9 @@ void ALB_PlayerController::TryBindDungeonGameState()
 	LocalCurrentRoomReadyHandle = GS->OnLocalCurrentRoomReady.AddUObject(this, &ThisClass::HandleLocalCurrentRoomReady);
 	GS->OnDungeonTransitionChanged.AddUniqueDynamic(this, &ThisClass::HandleDungeonTransitionChanged);
 
+	PlayerArrayChangedHandle = GS->OnPlayerArrayChanged.AddUObject(this, &ThisClass::RefreshTeamHUD);
+	RefreshTeamHUD();
+	
 	// 바인딩 이전에 이미 일어난 상태를 따라잡는다.
 	if (GS->HasDungeonRoute())
 	{
@@ -232,10 +247,12 @@ void ALB_PlayerController::UnbindDungeonGameState()
 	{
 		GS->OnLocalPendingRoomReady.Remove(LocalPendingRoomReadyHandle);
 		GS->OnLocalCurrentRoomReady.Remove(LocalCurrentRoomReadyHandle);
+		GS->OnPlayerArrayChanged.Remove(PlayerArrayChangedHandle);
 		GS->OnDungeonTransitionChanged.RemoveDynamic(this, &ThisClass::HandleDungeonTransitionChanged);
 	}
 	LocalPendingRoomReadyHandle.Reset();
 	LocalCurrentRoomReadyHandle.Reset();
+	PlayerArrayChangedHandle.Reset();   
 	BoundDungeonGameState.Reset();
 }
 
@@ -431,6 +448,10 @@ void ALB_PlayerController::InitUI()
 	if (HUDWidget)
 	{
 		HUDWidget->AddToViewport();
+
+		if (ULB_ChatPanel* Chat = HUDWidget->GetChatPanel())
+			Chat->OnInputToggled.AddUniqueDynamic(this, &ALB_PlayerController::HandleChatInputToggled);
+
 	}
 }
 
@@ -454,26 +475,51 @@ void ALB_PlayerController::BindHUD()
 	}
 }
 
+void ALB_PlayerController::OpenChat(const FInputActionValue& Value)
+{
+	if (!IsLocalController() || !HUDWidget)
+		return;
+
+	ULB_ChatPanel* Chat = HUDWidget->GetChatPanel();
+	if (!Chat || Chat->IsInputOpen())
+		return;
+
+	Chat->OpenInput();
+}
+
+void ALB_PlayerController::TabChat(const FInputActionValue& Value)
+{
+}
+
+void ALB_PlayerController::HandleChatInputToggled(bool bOpen)
+{
+	// 홀드형 GA는 키를 떼는 이벤트를 텍스트박스가 가져가니까 미리 끈다
+	if (bOpen)
+	{
+		ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+		if (UAbilitySystemComponent* ASC = PS ? PS->GetAbilitySystemComponent() : nullptr)
+		{
+			ASC->CancelAbilities(&SprintTagContainer);
+			ASC->CancelAbilities(&JumpTagContainer);
+		}
+	}
+	RefreshUIInputMode();
+}
+
 void ALB_PlayerController::Jump(const FInputActionValue& Value)
 {
-	APawn* ControlledPawn = GetPawn();
-	if (!IsValid(ControlledPawn))
-		return;
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	UAbilitySystemComponent* ASC = PS ? PS->GetAbilitySystemComponent() : nullptr;
+	if (!ASC || ASC->GetAvatarActor() != GetPawn()) return;
 
-	ALB_PlayerCharacter* PlayerCharacter = Cast<ALB_PlayerCharacter>(ControlledPawn);
-	if (!IsValid(PlayerCharacter))
-		return;
-
-
-	PlayerCharacter->Jump();
+	ASC->TryActivateAbilitiesByTag(JumpTagContainer);
 }
 
 void ALB_PlayerController::StopJumping()
 {
-	if (ACharacter* pCharacter = Cast<ACharacter>(GetPawn()))
-	{
-		pCharacter->StopJumping();
-	}
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (UAbilitySystemComponent* ASC = PS ? PS->GetAbilitySystemComponent() : nullptr)
+		ASC->CancelAbilities(&JumpTagContainer);
 }
 
 void ALB_PlayerController::StartSprint(const FInputActionValue& Value)
@@ -598,26 +644,82 @@ void ALB_PlayerController::Set_IATag()
 {
 	SprintTagContainer.AddTag(TAG_Ability_Sprint);
 	DodgeTagContainer.AddTag(TAG_Ability_Dodge);
+	JumpTagContainer.AddTag(TAG_Ability_Jump);
 }
 
 
 
 void ALB_PlayerController::RefreshUIInputMode()
 {
-	const bool bAnyOpen = HUDWidget && (HUDWidget->IsInventoryVisible() || HUDWidget->IsSkillStatVisible());
-	if (bAnyOpen)
+	const bool bAnyOpen = HUDWidget && (HUDWidget->IsInventoryVisible()
+								 || HUDWidget->IsSkillStatVisible()
+								 || HUDWidget->IsChatInputOpen());
+
+	// 커서 항상 표시 + 화면 위젯 클릭 항상 가능
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	bShowMouseCursor = true;
+	SetIgnoreLookInput(bAnyOpen);
+
+	// 열린 UI가 없으면 키보드 포커스를 게임으로 돌려서 이동/스킬 키가 먹게
+	if (!bAnyOpen)
+		UWidgetBlueprintLibrary::SetFocusToGameViewport();
+	
+	// const bool bAnyOpen = HUDWidget && (
+	// 	HUDWidget->IsChatInputOpen() ||
+	// 	HUDWidget->IsInventoryVisible() ||
+	// 	HUDWidget->IsSkillStatVisible());
+	// if (bAnyOpen)
+	// {
+	// 	FInputModeGameAndUI Mode;
+	// 	Mode.SetHideCursorDuringCapture(false);
+	// 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	// 	SetInputMode(Mode);
+	// 	bShowMouseCursor = true;
+	// 	SetIgnoreLookInput(true);
+	// }
+	// else
+	// {
+	// 	SetInputMode(FInputModeGameOnly());
+	// 	bShowMouseCursor = false;
+	// 	SetIgnoreLookInput(false);
+	// }
+}
+
+void ALB_PlayerController::RefreshTeamHUD()
+{
+	if (!IsLocalController() || !HUDWidget)
+		return;
+
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	if (!GS)
+		return;
+
+	int32 SlotIndex = 1; // 0번은 나(P1)
+	for (APlayerState* Other : GS->PlayerArray)
 	{
-		FInputModeGameAndUI Mode;
-		Mode.SetHideCursorDuringCapture(false);
-		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		SetInputMode(Mode);
-		bShowMouseCursor = true;
-		SetIgnoreLookInput(true);
+		if (!Other || Other == PlayerState)
+			continue;
+
+		ULB_PlayerStatus* Status = HUDWidget->GetPlayerStatus(SlotIndex);
+		if (!Status)
+			break;
+
+		if (ALB_PlayerState* OtherPS = Cast<ALB_PlayerState>(Other))
+		{
+			Status->BindToASC(OtherPS->GetAbilitySystemComponent());
+			Status->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		++SlotIndex;
 	}
-	else
+
+	// 사람이 없는 슬롯은 숨김
+	while (ULB_PlayerStatus* Empty = HUDWidget->GetPlayerStatus(SlotIndex))
 	{
-		SetInputMode(FInputModeGameOnly());
-		bShowMouseCursor = false;
-		SetIgnoreLookInput(false);
+		Empty->UnbindFromASC();
+		Empty->SetVisibility(ESlateVisibility::Collapsed);
+		++SlotIndex;
 	}
 }
