@@ -8,6 +8,7 @@
 #include "Abilities/Tasks/AbilityTask_ApplyRootMotionMoveToForce.h"
 #include "Components/CapsuleComponent.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
+#include "Utility/LB_NativeGameplayTag.h"
 
 ULB_GA_Dodge::ULB_GA_Dodge()
 {
@@ -24,7 +25,7 @@ void ULB_GA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle, cons
         EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
         return;
     }
-
+	
 	ACharacter* Character = Cast<ACharacter>(ActorInfo->AvatarActor.Get());
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
 	if (!Character || !ASC || !DodgeMontage)
@@ -32,6 +33,7 @@ void ULB_GA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle, cons
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
+	K2_AddGameplayCue(TAG_GameplayCue_Dash, FGameplayEffectContextHandle(), true);
 
 	// 1. 어트리뷰트 읽기 (활성화 시점에 캐싱)
 	float DashDistance = FallbackDashDistance;
