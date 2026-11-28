@@ -94,6 +94,12 @@ void ULB_PlayerStatus::BindToASC(UAbilitySystemComponent* InASC)
 	RefreshLevel();
 	RefreshHealth();
 	RefreshStamina();
+
+	//트레일
+	if (HealthBar)
+		HealthBar->ResetTrail();
+	if (StaminaBar)
+		StaminaBar->ResetTrail();
 }
 
 void ULB_PlayerStatus::UnbindFromASC()
