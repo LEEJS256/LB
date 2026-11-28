@@ -32,6 +32,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Appearance")
 	bool bIsBarVisible = true;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Appearance|Trail")
+	bool bUseTrail = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Appearance|Trail", meta = (EditCondition = "bUseTrail"))
+	FLinearColor TrailColor = FLinearColor(1.f, 1.f, 1.f, 0.85f);
+
+	/** 맞은 뒤 잔상이 머무는 시간(초) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Appearance|Trail", meta = (EditCondition = "bUseTrail", ClampMin = "0.0"))
+	float TrailDelay = 0.4f;
+
+	/** 초당 줄어드는 비율 (1.0 = 전체 바가 1초에) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Appearance|Trail", meta = (EditCondition = "bUseTrail", ClampMin = "0.01"))
+	float TrailSpeed = 0.6f;
+
+	/** 잔상을 현재값으로 즉시 맞춤 (초기화/대상 교체 시) */
+	UFUNCTION(BlueprintCallable, Category = "Neon|Progress")
+	void ResetTrail();
+	
 	UFUNCTION(BlueprintCallable, Category = "Neon|Progress")
 	void SetBarVisibility(bool bInIsVisible);
 	
