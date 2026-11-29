@@ -7,7 +7,9 @@
 #include "PlayerState/LB_PlayerState.h"
 #include "AbilitySystemGlobals.h"
 #include "GameplayEffect.h"
+#include "NiagaraComponent.h"
 #include "Data/LB_DA_Equipment.h"
+#include "Net/UnrealNetwork.h"
 
 // Sets default values
 ALB_Equipment::ALB_Equipment()
@@ -32,6 +34,24 @@ ALB_Equipment::ALB_Equipment()
 	WeaponStaticMesh->SetupAttachment(Root);
 	WeaponStaticMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	TrailComponent = CreateDefaultSubobject<UNiagaraComponent>(TEXT("TrailComponent"));
+	TrailComponent->SetupAttachment(WeaponStaticMesh, TrailSocketName); // 실제 메시 컴포넌트 변수명으로
+	TrailComponent->SetAutoActivate(false);
+}
+
+void ALB_Equipment::StartTrail()
+{
+	if (!TrailComponent->GetAsset())
+	{
+		return;
+	}
+
+	TrailComponent->Activate(true); // Reset: 이전 꼬리랑 이어지는 거 방지
+}
+
+void ALB_Equipment::StopTrail()
+{
+	TrailComponent->Deactivate(); // 스폰만 멈추고 남은 꼬리는 Lifetime 동안 자연스럽게 사라짐
 }
 
 // void ALB_Equipment::InitializeEquipment(ULB_DA_Equipment* InItemData)
@@ -45,6 +65,13 @@ ALB_Equipment::ALB_Equipment()
 // 	}
 // }
 
+void ALB_Equipment::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALB_Equipment, SlotTag);
+}
+
 // Called when the game starts or when spawned
 void ALB_Equipment::BeginPlay()
 {
@@ -53,6 +80,19 @@ void ALB_Equipment::BeginPlay()
 	{
 		ApplyGrantedEffects();
 	}
+
+	if (!TrailSystem)
+	{
+		return;
+	}
+
+	TrailComponent->AttachToComponent(WeaponStaticMesh,
+	FAttachmentTransformRules::SnapToTargetNotIncludingScale, TrailSocketName);
+	
+	TrailComponent->SetAsset(TrailSystem);
+	TrailComponent->SetVariableLinearColor(TEXT("User.Color"), TrailColor);
+	TrailComponent->SetVariableFloat(TEXT("User.RibbonWidth"), TrailWidth);
+	TrailComponent->SetVariableFloat(TEXT("User.Lifetime"), TrailLifetime);
 }
 
 void ALB_Equipment::EndPlay(const EEndPlayReason::Type EndPlayReason)

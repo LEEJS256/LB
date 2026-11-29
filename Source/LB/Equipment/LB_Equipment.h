@@ -5,12 +5,15 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "GameplayEffectTypes.h"
+#include "GameplayTagContainer.h"
 #include "LB_Equipment.generated.h"
 
  
 class UGameplayEffect;
 class UAbilitySystemComponent;
 class ULB_DA_Equipment;
+class UNiagaraComponent;
+class UNiagaraSystem;
 /**
  * 장비 공통 베이스 액터.
  * - 스폰되어 Owner가 지정되면(서버) Granted_GE를 Owner의 ASC에 적용하고,
@@ -25,6 +28,9 @@ class LB_API ALB_Equipment : public AActor
 public:	
 	ALB_Equipment();
 
+	void StartTrail();
+	void StopTrail();
+
 	UFUNCTION(BlueprintPure, Category = "Equipment|Mesh")
 	USkeletalMeshComponent* GetSkeletalMesh() const { return WeaponSkeletalMesh; }
 
@@ -34,10 +40,36 @@ public:
 
 	// void InitializeEquipment(ULB_DA_Equipment* InItemData);
 	ULB_DA_Equipment* GetItemData() const { return ItemData; }
+
+	/** 이 무기가 장착된 슬롯 태그 (Weapon.Dual.Left / Right 등). 서버에서 스폰 직후 설정, 클라로 복제 */
+	UFUNCTION(BlueprintPure, Category = "Equipment")
+	FGameplayTag GetSlotTag() const { return SlotTag; }
+	void SetSlotTag(const FGameplayTag& InSlotTag) { SlotTag = InSlotTag; }
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
- 
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "LB|Trail")
+	TObjectPtr<UNiagaraComponent> TrailComponent;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Trail")
+	TObjectPtr<UNiagaraSystem> TrailSystem;
+
+	// 무기 메시에 만들어둘 소켓 (칼날 중앙)
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Trail")
+	FName TrailSocketName = TEXT("Trail");
+
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Trail")
+	FLinearColor TrailColor = FLinearColor::White;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Trail")
+	float TrailWidth = 50.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Trail")
+	
+	float TrailLifetime = 0.3f;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Equipment")
 	TObjectPtr<USceneComponent> Root;
  
@@ -61,6 +93,9 @@ protected:
  
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Equipment")
 	TObjectPtr<ULB_DA_Equipment> ItemData;
+	UPROPERTY(Replicated, VisibleInstanceOnly, BlueprintReadOnly, Category = "Equipment")
+	FGameplayTag SlotTag;
+
 private:
 	// 서버 전용 기록 (리플리케이트 불필요)
 	TArray<FActiveGameplayEffectHandle> ActiveEffectHandles;
