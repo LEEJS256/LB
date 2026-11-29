@@ -64,6 +64,7 @@ TArray<ALB_Equipment*> ULB_EquipComponent::EquipWeaponSet(FGameplayTag EquipTag,
 		if (!NewWeapon) continue;
 
 		NewWeapon->SetOwner(OwnerCharacter);
+		NewWeapon->SetSlotTag(Slot.SlotTag);
 		NewWeapon->SetActorEnableCollision(false);
 
 		if (USceneComponent* RootComp = NewWeapon->GetRootComponent())
