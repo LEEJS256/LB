@@ -42,8 +42,12 @@ public:
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	
+	// 서버 최초 사망 후 Actor 제거까지의 시간(초). 무효·비양수 값은 기본 3초로 처리
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Death", meta = (ClampMin = "0.01", UIMin = "0.01"))
+	float DeathLifetimeSeconds = 3.f;
+
 #pragma region Monster_UI
 	UPROPERTY(VisibleAnywhere, Category = "UI")
 	TObjectPtr<UWidgetComponent> HPBarComp;
@@ -82,7 +86,22 @@ private:
 	// 서버의 최초 0 이하 전이만 사망 완료로 발행
 	void TryNotifyDefeated(const FOnAttributeChangeData& Data);
 
+	// 서버 전용: 이동·충돌 정리 후 SetLifeSpan으로 제거 예약 (1회)
+	void BeginDeathLifecycle();
+	// 모든 World: 시체가 로컬 Pawn을 막지 않도록 이동·충돌 비활성화 (멱등)
+	void ApplyDeathCollisionLocal();
+	float GetResolvedDeathLifetime() const;
+
+	// 복제된 State.Death 구독 (표시 측 시체 충돌 해제용)
+	void BindDeathTagEvent();
+	void UnbindDeathTagEvent();
+	void OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount);
+
 	FLBOnMonsterDefeated OnMonsterDefeated;
+	FDelegateHandle DeathTagHandle;
+
+	bool bDeathLifecycleStarted = false;
+	bool bDeathCollisionApplied = false;
 
 	bool bStartupApplied = false;
 	bool bHealthChangeBound = false;

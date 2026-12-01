@@ -7,7 +7,10 @@
 #include "AbilitySystemComponent.h"
 #include "Abilities/GameplayAbility.h"
 #include "GameplayEffectTypes.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Controller/LB_PlayerController.h"
 #include "Data/LB_MonsterDataAsset.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
@@ -57,6 +60,93 @@ void ALB_MonsterBase::BeginPlay()
 	}
 
 	InitializeMonsterData();
+
+	// 표시 측 시체 충돌 해제: 구독 후 이미 복제된 사망 상태도 확인
+	BindDeathTagEvent();
+	if (IsDead())
+	{
+		ApplyDeathCollisionLocal();
+	}
+}
+
+void ALB_MonsterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UnbindDeathTagEvent();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ALB_MonsterBase::BindDeathTagEvent()
+{
+	if (!AbilitySystemComponent || DeathTagHandle.IsValid())
+	{
+		return;
+	}
+
+	DeathTagHandle = AbilitySystemComponent->RegisterGameplayTagEvent(TAG_State_Death, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &ThisClass::OnDeathTagChanged);
+}
+
+void ALB_MonsterBase::UnbindDeathTagEvent()
+{
+	if (AbilitySystemComponent && DeathTagHandle.IsValid())
+	{
+		AbilitySystemComponent->RegisterGameplayTagEvent(TAG_State_Death, EGameplayTagEventType::NewOrRemoved)
+			.Remove(DeathTagHandle);
+	}
+	DeathTagHandle.Reset();
+}
+
+void ALB_MonsterBase::OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+	if (NewCount > 0)
+	{
+		ApplyDeathCollisionLocal();
+	}
+}
+
+float ALB_MonsterBase::GetResolvedDeathLifetime() const
+{
+	constexpr float DefaultDeathLifetimeSeconds = 3.f;
+	return (FMath::IsFinite(DeathLifetimeSeconds) && DeathLifetimeSeconds > 0.f)
+		       ? DeathLifetimeSeconds
+		       : DefaultDeathLifetimeSeconds;
+}
+
+void ALB_MonsterBase::ApplyDeathCollisionLocal()
+{
+	if (bDeathCollisionApplied)
+	{
+		return;
+	}
+	bDeathCollisionApplied = true;
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->StopMovementImmediately();
+		MoveComp->DisableMovement();
+	}
+
+	// 캡슐·메시의 게임플레이 충돌 해제. 메시는 사망 표현을 위해 보이는 상태로 유지
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+}
+
+void ALB_MonsterBase::BeginDeathLifecycle()
+{
+	if (!HasAuthority() || bDeathLifecycleStarted)
+	{
+		return;
+	}
+	bDeathLifecycleStarted = true;
+
+	ApplyDeathCollisionLocal();
+	SetLifeSpan(GetResolvedDeathLifetime());
 }
 
 void ALB_MonsterBase::Set_HPComp()
@@ -116,6 +206,8 @@ void ALB_MonsterBase::TryNotifyDefeated(const FOnAttributeChangeData& Data)
 
 	// 재진입·중복 피해에 대비해 가드를 먼저 확정한 뒤 발행
 	bDefeatNotified = true;
+	// State.Death 부여 순서와 무관하게 서버 수명은 최초 Health 전이에서 시작
+	BeginDeathLifecycle();
 	OnMonsterDefeated.Broadcast(this);
 }
 
