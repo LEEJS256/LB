@@ -48,6 +48,18 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Death", meta = (ClampMin = "0.01", UIMin = "0.01"))
 	float DeathLifetimeSeconds = 3.f;
 
+	// 처치 드롭 기준점: 캡슐 바닥 기준 오프셋(월드)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop")
+	FVector DeathDropOffset = FVector(0.f, 0.f, 30.f);
+
+	// 다중 드롭 결과 간 간격(cm). 음수는 0으로 처리
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop", meta = (ClampMin = "0.0", UIMin = "0.0"))
+	float DeathDropSpacing = 60.f;
+
+	// 다중 드롭 분산 방향(월드). 횡스크롤 진행축 기준, 무효하면 Y축 사용
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop")
+	FVector DeathDropSpreadAxis = FVector(0.f, 1.f, 0.f);
+
 #pragma region Monster_UI
 	UPROPERTY(VisibleAnywhere, Category = "UI")
 	TObjectPtr<UWidgetComponent> HPBarComp;
@@ -92,6 +104,9 @@ private:
 	void ApplyDeathCollisionLocal();
 	float GetResolvedDeathLifetime() const;
 
+	// 서버 전용: 최초 사망 시 한 번만 Loot 추첨 후 DropItem 생성. 실패해도 재추첨하지 않음
+	void SpawnDeathLoot();
+
 	// 복제된 State.Death 구독 (표시 측 시체 충돌 해제용)
 	void BindDeathTagEvent();
 	void UnbindDeathTagEvent();
@@ -102,6 +117,11 @@ private:
 
 	bool bDeathLifecycleStarted = false;
 	bool bDeathCollisionApplied = false;
+	bool bDeathLootProcessed = false;
+
+	// 서버 전용 Loot 추첨 스트림 (최초 사용 시 시드 생성)
+	FRandomStream LootRandom;
+	bool bLootRandomInitialized = false;
 
 	bool bStartupApplied = false;
 	bool bHealthChangeBound = false;
