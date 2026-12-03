@@ -9,6 +9,8 @@
 
 class UGameplayAbility;
 class UGameplayEffect;
+class ULB_LootTableDataAsset;
+class ALB_DropItem;
 
 /**
  * 몬스터 초기 GAS 설정. 런타임 상태는 기록하지 않는다.
@@ -45,10 +47,14 @@ public:
 #pragma  endregion
 
 #pragma region DROPDATA
+	// 선택 사항. 비어 있으면 처치 시 드롭을 생략한다 (사망 처리에는 영향 없음)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Drop")
+	TObjectPtr<ULB_LootTableDataAsset> LootTable;
 
-	
-	
-#pragma endregion 
+	// 선택 사항. 비어 있으면 처치 시 드롭을 생략한다
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Drop")
+	TSubclassOf<ALB_DropItem> DropItemClass;
+#pragma endregion
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS")
 	TArray<TSubclassOf<UGameplayAbility>> StartupGA;
 

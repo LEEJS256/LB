@@ -42,8 +42,24 @@ public:
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	
+	// 서버 최초 사망 후 Actor 제거까지의 시간(초). 무효·비양수 값은 기본 3초로 처리
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Death", meta = (ClampMin = "0.01", UIMin = "0.01"))
+	float DeathLifetimeSeconds = 3.f;
+
+	// 처치 드롭 기준점: 캡슐 바닥 기준 오프셋(월드)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop")
+	FVector DeathDropOffset = FVector(0.f, 0.f, 30.f);
+
+	// 다중 드롭 결과 간 간격(cm). 음수는 0으로 처리
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop", meta = (ClampMin = "0.0", UIMin = "0.0"))
+	float DeathDropSpacing = 60.f;
+
+	// 다중 드롭 분산 방향(월드). 횡스크롤 진행축 기준, 무효하면 Y축 사용
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop")
+	FVector DeathDropSpreadAxis = FVector(0.f, 1.f, 0.f);
+
 #pragma region Monster_UI
 	UPROPERTY(VisibleAnywhere, Category = "UI")
 	TObjectPtr<UWidgetComponent> HPBarComp;
@@ -82,7 +98,30 @@ private:
 	// 서버의 최초 0 이하 전이만 사망 완료로 발행
 	void TryNotifyDefeated(const FOnAttributeChangeData& Data);
 
+	// 서버 전용: 이동·충돌 정리 후 SetLifeSpan으로 제거 예약 (1회)
+	void BeginDeathLifecycle();
+	// 모든 World: 시체가 로컬 Pawn을 막지 않도록 이동·충돌 비활성화 (멱등)
+	void ApplyDeathCollisionLocal();
+	float GetResolvedDeathLifetime() const;
+
+	// 서버 전용: 최초 사망 시 한 번만 Loot 추첨 후 DropItem 생성. 실패해도 재추첨하지 않음
+	void SpawnDeathLoot();
+
+	// 복제된 State.Death 구독 (표시 측 시체 충돌 해제용)
+	void BindDeathTagEvent();
+	void UnbindDeathTagEvent();
+	void OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount);
+
 	FLBOnMonsterDefeated OnMonsterDefeated;
+	FDelegateHandle DeathTagHandle;
+
+	bool bDeathLifecycleStarted = false;
+	bool bDeathCollisionApplied = false;
+	bool bDeathLootProcessed = false;
+
+	// 서버 전용 Loot 추첨 스트림 (최초 사용 시 시드 생성)
+	FRandomStream LootRandom;
+	bool bLootRandomInitialized = false;
 
 	bool bStartupApplied = false;
 	bool bHealthChangeBound = false;
