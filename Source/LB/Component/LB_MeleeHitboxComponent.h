@@ -4,9 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Components/BoxComponent.h"
+#include "Utility/LB_DamageType.h"
 #include "LB_MeleeHitboxComponent.generated.h"
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FLB_OnMeleeHit, AActor*, HitActor, const FHitResult&, HitResult);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FLB_OnMeleeHit, AActor*, HitActor, const FHitResult&, HitResult,
+											   const FLB_DamageType&, HitDamage);
 
 // 판정 구간 하나의 Box 설정.
 // SocketName=None: Character 위치 기준, X=공격 방향(AttackDirectionX가 -1이면 반전), Y=깊이, Z=높이
@@ -46,7 +48,7 @@ public:
 
 	// 판정 구간 시작. 명중 목록을 초기화하고 이미 겹쳐 있는 대상도 확인
 	UFUNCTION(BlueprintCallable, Category = "LB|Hitbox")
-	void BeginHitWindow(const FLB_MeleeHitboxSettings& Settings);
+	void BeginHitWindow(const FLB_MeleeHitboxSettings& Settings, const FLB_DamageType& HitDamage);
 
 	// 정상 판정 구간 종료 (NotifyEnd 등)
 	UFUNCTION(BlueprintCallable, Category = "LB|Hitbox")
@@ -99,6 +101,11 @@ private:
 
 	bool bHitWindowActive = false;
 
+
+	
+	// 현재 판정 구간의 피해 설정. 구간 종료 시 기본값으로 초기화
+	FLB_DamageType CurrentHitDamage;
+	
 	
 	// Character-space 판정의 X 공격 방향. +1(Right) 또는 -1(Left)
 	float AttackDirectionX = 1.f;

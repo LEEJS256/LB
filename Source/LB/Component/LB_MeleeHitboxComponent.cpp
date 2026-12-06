@@ -3,6 +3,7 @@
 
 #include "Component/LB_MeleeHitboxComponent.h"
 
+#include "GameplayEffect.h"
 #include "LB.h"
 #include "GameFramework/Pawn.h"
 #include "Object/Destructible/LB_DestructibleProp.h"
@@ -45,7 +46,7 @@ void ULB_MeleeHitboxComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-void ULB_MeleeHitboxComponent::BeginHitWindow(const FLB_MeleeHitboxSettings& Settings)
+void ULB_MeleeHitboxComponent::BeginHitWindow(const FLB_MeleeHitboxSettings& Settings, const FLB_DamageType& HitDamage)
 {
 	// 이전 구간이 정리되지 않았더라도 새 구간은 깨끗한 상태에서 시작
 	DeactivateHitWindow();
@@ -79,6 +80,7 @@ void ULB_MeleeHitboxComponent::BeginHitWindow(const FLB_MeleeHitboxSettings& Set
 	}
 
 	HitActors.Reset();
+	CurrentHitDamage = HitDamage;
 	bHitWindowActive = true;
 
 	SetGenerateOverlapEvents(true);
@@ -166,6 +168,7 @@ void ULB_MeleeHitboxComponent::DeactivateHitWindow()
 	SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SetGenerateOverlapEvents(false);
 	HitActors.Reset();
+	CurrentHitDamage = FLB_DamageType();
 }
 
 bool ULB_MeleeHitboxComponent::ShouldDebugDraw() const
@@ -237,5 +240,5 @@ void ULB_MeleeHitboxComponent::TryRegisterHit(AActor* OtherActor, UPrimitiveComp
 	}
 #endif
 	
-	OnMeleeHit.Broadcast(OtherActor, HitResult);
+	OnMeleeHit.Broadcast(OtherActor, HitResult, CurrentHitDamage);
 }
