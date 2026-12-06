@@ -1,0 +1,36 @@
+steps:
+  - id: E01
+    after: CT-001
+    title: 공용 Template과 Swarm01 로코모션
+    items:
+      - target: /Game/LB/Animation/ABP_MeleeMonster
+        action: ULB_MonsterAnimInstance 기반 Animation Blueprint Template에 GroundSpeed를 읽는 Idle/Move 전이와 기존 공격 Montage의 Slot을 구성한다. Sequence Player의 시퀀스를 변수로 노출하고 Swarm01 스켈레톤 자식에서 기존 Idle/MoveFWD 클립을 연결한다.
+        expected: 기존 BP_MeleeMonster의 Mesh가 템플릿 기반 자식 AnimBP를 사용하며 기존 공격 Slot 이름과 Montage Notify가 보존된다.
+        restart_editor: true
+      - target: /Game/LB/Tests/Dungeon/Maps/Lvl_DungeonTransitionTest
+        action: Room A의 몬스터 Marker가 해당 BP를 Spawn하는지 확인하고 Listen Server + Client 1에서 추적과 정지, 근접 공격을 유도한다.
+        expected: 호스트와 Client에서 Idle/Move 왕복과 공격 Montage가 보이고 서버 명중·피해가 유지된다.
+  - id: E02
+    after: CT-002
+    title: 사망 우선과 서버 제거
+    items:
+      - target: /Game/LB/Animation/ABP_MeleeMonster
+        action: Template에 공격 Slot보다 최종 출력에서 우선하는 bIsDead 분기를 추가하고 자식에 Swarm01_Die_Anim을 비루프로 연결한다. 사망 수명을 클립 길이와 복제 여유에 맞춘다.
+        expected: 공격이 진행 중이어도 사망 시 Death 시퀀스가 한 번 재생되고 제거 전 마지막 포즈를 유지한다.
+        restart_editor: true
+      - target: /Game/LB/Tests/Dungeon/Maps/Lvl_DungeonTransitionTest
+        action: Listen Server + Client 1에서 방에 머물며 추적 중과 근접 공격 중에 각각 치명타를 넣고 시체 위치를 지나간다.
+        expected: AI 이동과 Hitbox가 정리되고 시체가 플레이어를 막지 않는다. 양쪽에서 사망 표현이 보이며 서버 수명이 끝나면 Actor가 제거된다.
+  - id: E99
+    before: PR
+    title: 몬스터 드롭과 던전 수명 통합 검증
+    items:
+      - target: /Game/LB/Data/DA_Monster_Melee
+        action: 기존 BP_DropItem과 유효 ItemCode 한 종을 가진 테스트 Loot Table을 지정한다. DropChance 100%, 롤 2회, 롤당 수량 1로 고정한 뒤 Listen Server + Client 1에서 몬스터를 처치한다.
+        expected: 서버에 동일 ItemCode의 결과 Actor가 두 개만 생성되고 Client에 복제된다. 하나를 획득하면 기존 Inventory 경로로 수량 1이 들어간다.
+        restart_editor: true
+      - target: /Game/LB/Tests/Dungeon/Maps/Lvl_DungeonTransitionTest
+        action: 마지막 몬스터를 처치하고 남은 드롭을 두고 기존 과반수 출구로 Room_A→Room_B→Room_A를 순환한다.
+        expected: 사망이 기록되면 기존 조건대로 출구가 열리고 미획득 드롭은 원본 방과 함께 사라진다. 재방문 시 죽은 몬스터와 드롭은 다시 생기지 않는다.
+      - action: 드롭 미설정 또는 DropChance 0인 몬스터를 처치하고 같은 맵의 기존 항아리도 파괴한다.
+        expected: 몬스터는 드롭 없이 정상 제거되고 방 클리어에 반영된다. 항아리는 기존 설정에 따라 동작한다.

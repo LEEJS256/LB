@@ -1,0 +1,21 @@
+id: CT-002
+title: 서버 사망 수명과 Actor 제거 연결
+goal: |
+  ALB_MonsterBase에 편집 가능한 양수 float DeathLifetimeSeconds를 추가하고 기본 3초로 둔다. 무효·비양수 값은 이 기본값으로 처리한다.
+  void BeginDeathLifecycle()를 기존 TryNotifyDefeated()의 권한·Health 전이 검사를 통과하고 bDefeatNotified를 세운 뒤 Broadcast 전에 호출한다. 이 경로는 State.Death 태그 부여와 순서를 가정하지 않는다.
+  서버에서 즉시 CharacterMovement와 게임플레이 충돌을 비활성화하고 SetLifeSpan으로 제거를 예약한다. 복제된 State.Death를 받는 표시 측에서도 시체의 로컬 Pawn 차단이 해제되도록 기존 ASC를 사용하고, 초기 상태 확인과 구독 정리를 포함한다.
+  기존 Controller의 공격 취소/Hitbox 정리, HP UI와 최초 Health 전이에서 발행하는 OnMonsterDefeated 계약을 보존한다. AnimNotify나 클라이언트 콜백에 서버 수명을 연결하지 않는다.
+done_when:
+  - 최초 서버 사망에서 한 번만 이동·충돌을 정리하고 제거가 예약된다
+  - 호스트와 원격 Client의 시체가 Pawn을 막지 않으며 사망 표현용 Mesh가 제거 시점까지 남는다
+  - OnMonsterDefeated는 기존 최초 Health 전이에서 한 번 발행되고 공격 정리 경로는 유지된다
+allow:
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+  - Source/LB/Character/Monster/LB_MonsterBase.cpp
+context:
+  - Source/LB/Controller/LB_MonsterAIController.cpp
+  - Source/LB/GAS/Attribute/LB_AttributeSet.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: E02에서 이동 중 사망과 공격 중 사망을 각각 확인한다

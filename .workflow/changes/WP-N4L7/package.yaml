@@ -1,0 +1,15 @@
+id: WP-N4L7
+title: 근접 몬스터 로코모션과 사망 드롭
+branch: feature/monster-lifecycle
+base: master
+pr_type: feat
+pr_scope: monster
+description: |
+  Swarm01에 공용 AnimBP Template 기반 Idle/Move, 사망 모션과 서버 제거, 처치 Loot를 연결한다.
+  기존 공격 GAS/Slot, State.Death, 방의 즉시 사망 기록·Exit 정책과 항아리 RollLoot/DropItem 계약을 유지한다.
+  추가 스켈레톤 도입, 경직·넉백·공중 콤보, 확률 보정·퀘스트 드롭·미획득 아이템 보존은 후속 범위다.
+verify:
+  - name: 에디터 종료 후 LBEditor 통합 빌드
+    use: build-editor
+  - manual: E01·E02에서 Listen Server와 Client의 이동·공격·사망·제거를 확인했다
+  - manual: E99에서 사망당 1회 Loot, 획득, 방 순환과 기존 항아리 동작을 확인했다

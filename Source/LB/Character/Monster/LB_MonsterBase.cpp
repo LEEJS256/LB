@@ -7,12 +7,20 @@
 #include "AbilitySystemComponent.h"
 #include "Abilities/GameplayAbility.h"
 #include "GameplayEffectTypes.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Controller/LB_PlayerController.h"
 #include "Data/LB_MonsterDataAsset.h"
+#include "Data/Loot/LB_LootTableDataAsset.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
+#include "Object/Item/LB_DropItem.h"
 #include "Subsystem/LB_DMGFontManager.h"
+#include "Subsystem/LB_GISubsystem_Data.h"
 #include "UI/LB_MonsterHPBar.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
@@ -57,6 +65,93 @@ void ALB_MonsterBase::BeginPlay()
 	}
 
 	InitializeMonsterData();
+
+	// 표시 측 시체 충돌 해제: 구독 후 이미 복제된 사망 상태도 확인
+	BindDeathTagEvent();
+	if (IsDead())
+	{
+		ApplyDeathCollisionLocal();
+	}
+}
+
+void ALB_MonsterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UnbindDeathTagEvent();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ALB_MonsterBase::BindDeathTagEvent()
+{
+	if (!AbilitySystemComponent || DeathTagHandle.IsValid())
+	{
+		return;
+	}
+
+	DeathTagHandle = AbilitySystemComponent->RegisterGameplayTagEvent(TAG_State_Death, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &ThisClass::OnDeathTagChanged);
+}
+
+void ALB_MonsterBase::UnbindDeathTagEvent()
+{
+	if (AbilitySystemComponent && DeathTagHandle.IsValid())
+	{
+		AbilitySystemComponent->RegisterGameplayTagEvent(TAG_State_Death, EGameplayTagEventType::NewOrRemoved)
+			.Remove(DeathTagHandle);
+	}
+	DeathTagHandle.Reset();
+}
+
+void ALB_MonsterBase::OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+	if (NewCount > 0)
+	{
+		ApplyDeathCollisionLocal();
+	}
+}
+
+float ALB_MonsterBase::GetResolvedDeathLifetime() const
+{
+	constexpr float DefaultDeathLifetimeSeconds = 3.f;
+	return (FMath::IsFinite(DeathLifetimeSeconds) && DeathLifetimeSeconds > 0.f)
+		       ? DeathLifetimeSeconds
+		       : DefaultDeathLifetimeSeconds;
+}
+
+void ALB_MonsterBase::ApplyDeathCollisionLocal()
+{
+	if (bDeathCollisionApplied)
+	{
+		return;
+	}
+	bDeathCollisionApplied = true;
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->StopMovementImmediately();
+		MoveComp->DisableMovement();
+	}
+
+	// 캡슐·메시의 게임플레이 충돌 해제. 메시는 사망 표현을 위해 보이는 상태로 유지
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+}
+
+void ALB_MonsterBase::BeginDeathLifecycle()
+{
+	if (!HasAuthority() || bDeathLifecycleStarted)
+	{
+		return;
+	}
+	bDeathLifecycleStarted = true;
+
+	ApplyDeathCollisionLocal();
+	SetLifeSpan(GetResolvedDeathLifetime());
 }
 
 void ALB_MonsterBase::Set_HPComp()
@@ -116,7 +211,111 @@ void ALB_MonsterBase::TryNotifyDefeated(const FOnAttributeChangeData& Data)
 
 	// 재진입·중복 피해에 대비해 가드를 먼저 확정한 뒤 발행
 	bDefeatNotified = true;
+	// State.Death 부여 순서와 무관하게 서버 수명은 최초 Health 전이에서 시작
+	BeginDeathLifecycle();
+	// 드롭은 사망 신호보다 먼저 한 번만 시도. 실패해도 사망/Exit 처리는 계속 진행
+	SpawnDeathLoot();
 	OnMonsterDefeated.Broadcast(this);
+}
+
+void ALB_MonsterBase::SpawnDeathLoot()
+{
+	if (!HasAuthority() || !bDefeatNotified || bDeathLootProcessed)
+	{
+		return;
+	}
+	// 재진입·재호출·실패 시에도 재추첨하지 않도록 먼저 가드
+	bDeathLootProcessed = true;
+
+	// 드롭 설정은 선택 사항: 미설정이면 조용히 생략
+	if (!MonsterData || !MonsterData->LootTable || !MonsterData->DropItemClass)
+	{
+		return;
+	}
+
+	ULB_GISubsystem_Data* DataSubsystem = ULB_GISubsystem_Data::Get_Subsystem_Data(this);
+	if (!DataSubsystem)
+	{
+		UE_LOG(LogLB, Warning, TEXT("[%s] Data Subsystem 없음. 처치 드롭 생략."), *GetName());
+		return;
+	}
+
+	if (!bLootRandomInitialized)
+	{
+		bLootRandomInitialized = true;
+		LootRandom.GenerateNewSeed();
+	}
+
+	TArray<FLB_LootResult> Results;
+	if (!MonsterData->LootTable->RollLoot(LootRandom, Results) || Results.Num() == 0)
+	{
+		return;
+	}
+
+	const TSubclassOf<ALB_DropItem> DropClass = MonsterData->DropItemClass;
+	const float Spacing = FMath::Max(DeathDropSpacing, 0.f);
+	const float CenterIndex = (Results.Num() - 1) * 0.5f;
+	FVector SpreadAxis = DeathDropSpreadAxis.GetSafeNormal();
+	if (SpreadAxis.IsNearlyZero())
+	{
+		SpreadAxis = FVector(0.f, 1.f, 0.f);
+	}
+
+	FVector BaseLocation = GetActorLocation();
+	if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		BaseLocation.Z -= Capsule->GetScaledCapsuleHalfHeight();
+	}
+	BaseLocation += DeathDropOffset;
+
+	for (int32 Index = 0; Index < Results.Num(); ++Index)
+	{
+		if (!IsValid(this) || IsActorBeingDestroyed())
+		{
+			return;
+		}
+
+		UWorld* World = GetWorld();
+		if (!IsValid(World))
+		{
+			return;
+		}
+
+		const FLB_LootResult& Result = Results[Index];
+		if (Result.ItemCode.IsNone() || Result.Count <= 0 || !DataSubsystem->GetItemInfo(Result.ItemCode))
+		{
+			UE_LOG(LogLB, Warning, TEXT("[%s] 무효 Loot 결과 건너뜀 (ItemCode=%s, Count=%d)"),
+				*GetName(), *Result.ItemCode.ToString(), Result.Count);
+			continue;
+		}
+
+		ULevel* MonsterLevel = GetLevel();
+		if (!IsValid(MonsterLevel))
+		{
+			UE_LOG(LogLB, Warning, TEXT("[%s] 몬스터 Level 없음. 처치 드롭 중단."), *GetName());
+			return;
+		}
+
+		const FVector SpawnLocation = BaseLocation + SpreadAxis * ((Index - CenterIndex) * Spacing);
+		const FTransform SpawnTransform(FRotator::ZeroRotator, SpawnLocation);
+
+		// 몬스터가 속한 Streaming ULevel에 생성해 방 Level 해제 시 함께 제거되게 한다
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.OverrideLevel = MonsterLevel;
+		SpawnParams.bDeferConstruction = true;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+		ALB_DropItem* Drop = World->SpawnActor<ALB_DropItem>(DropClass, SpawnTransform, SpawnParams);
+		if (!IsValid(Drop))
+		{
+			UE_LOG(LogLB, Warning, TEXT("[%s] 처치 DropItem 생성 실패 (ItemCode=%s)"),
+				*GetName(), *Result.ItemCode.ToString());
+			continue;
+		}
+
+		Drop->InitDrop(Result.ItemCode, Result.Count);
+		Drop->FinishSpawning(SpawnTransform);
+	}
 }
 
 void ALB_MonsterBase::OnHealthChanged(const FOnAttributeChangeData& Data)

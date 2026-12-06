@@ -1,0 +1,23 @@
+id: CT-003
+title: 기존 Loot Table을 몬스터 사망에 연결
+goal: |
+  ULB_MonsterDataAsset에 선택적 LootTable과 DropItemClass를 추가한다. ALB_MonsterBase의 void SpawnDeathLoot()를 CT-002의 최초 사망 경로에서 한 번 호출하되 기존 OnMonsterDefeated Broadcast보다 먼저 시도한다. Actor 제거나 EndPlay에서는 추첨하지 않는다.
+  서버에서 ULB_LootTableDataAsset::RollLoot()를 한 번 호출한다. 기존 확률·횟수·가중치·수량 규칙을 그대로 사용하고 유효 ItemCode/Count 결과마다 기존 ALB_DropItem을 생성한다. 겹침을 줄이도록 결과 위치를 분산하고 몬스터의 GetLevel()을 OverrideLevel로 지정한 뒤 Deferred Spawn → InitDrop → FinishSpawning 순서로 처리한다.
+  중복 ItemCode는 별도 결과로 생성한다. 미설정·빈 결과·무효 항목·Spawn 실패는 사망/Exit 처리를 막거나 재추첨을 유발하지 않는다. 항아리와 Inventory 구현을 변경하지 않는다.
+done_when:
+  - 몬스터 데이터 설정이 선택 사항이며 드롭 미설정 몬스터도 정상 사망한다
+  - 서버 최초 사망에서만 RollLoot를 호출하고 성공 결과별로 기존 DropItem을 초기화한다
+  - DropItem은 몬스터와 같은 Level에 생성되고 실패 시 재추첨하지 않는다
+  - 항아리·Inventory·던전 Runtime Manager는 변경하지 않는다
+allow:
+  - Source/LB/Data/LB_MonsterDataAsset.h
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+  - Source/LB/Character/Monster/LB_MonsterBase.cpp
+context:
+  - Source/LB/Data/Loot/LB_LootTableDataAsset.h
+  - Source/LB/Object/Item/LB_DropItem.h
+  - Source/LB/Object/Destructible/LB_DestructibleProp.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: E99에서 정상 획득, 무드롭, 방 정리와 재방문을 확인한다
