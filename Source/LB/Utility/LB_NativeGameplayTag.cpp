@@ -20,6 +20,9 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_ATKType_Crit, "ATKType.Crit");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_Damage, "Data.Damage");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_DamageMultiplier, "Data.DamageMultiplier");
 
+// 스킬 쿨타임
+UE_DEFINE_GAMEPLAY_TAG(TAG_Cooldown_Skill, "Cooldown.Skill");
+
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Input, "Input");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Input_Normal, "Input.Normal");
