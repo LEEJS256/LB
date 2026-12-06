@@ -4,20 +4,17 @@
 #include "GAS/GA/LB_GA_NormalAttack.h"
 
 #include "AbilitySystemComponent.h"
-#include "AbilitySystemGlobals.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Animation/AnimMontage.h"
 #include "Character/LB_PlayerCharacter.h"
 #include "Component/LB_MeleeHitboxComponent.h"
 #include "GameplayEffect.h"
-#include "GAS/Attribute/LB_AttributeSet.h"
 #include "LB.h"
 #include "Object/Destructible/LB_DestructibleProp.h"
 #include "Component/LB_BattleComponent.h"
 #include "PlayerState/LB_PlayerState.h"
-#include "PlayerState/LB_PlayerState.h"
+#include "Utility/LB_DamageUtility.h"
 #include "Utility/LB_NativeGameplayTag.h"
-#include "Utility/LB_TeamTagUtility.h"
 
 ULB_GA_NormalAttack::ULB_GA_NormalAttack()
 {
@@ -56,7 +53,7 @@ void ULB_GA_NormalAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	if (PS)
 	{
 		PS->AddStateTag(TAG_State_ATK);
-		// ActivationOwnedTags.AddTag(TAG_State_ATK);
+
 	}
 
 
@@ -87,6 +84,9 @@ void ULB_GA_NormalAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 
 
 	BattleComp->UpdateAttackWarpTarget();
+
+	// 몽타주의 LB Spawn Projectile 노티파이 대기 (스폰은 서버에서만)
+	WaitProjectileSpawnEvent();
 
 
 	// CreatePlayMontageAndWaitProxy 마지막 인자들에 StartSection 전달
@@ -150,13 +150,14 @@ void ULB_GA_NormalAttack::EndAbility(const FGameplayAbilitySpecHandle Handle,
 void ULB_GA_NormalAttack::ReserveNextSection(FName NextSection)
 {
 	UAnimInstance* Anim = GetActorInfo().GetAnimInstance();
-	if (!Anim || !AttackMontage) return;
+	if (!Anim || !AttackMontage)
+		return;
 
 	const FName Current = Anim->Montage_GetCurrentSection(AttackMontage);
 	Anim->Montage_SetNextSection(Current, NextSection, AttackMontage);
 }
 
-void ULB_GA_NormalAttack::OnMeleeHit(AActor* HitActor, const FHitResult& HitResult)
+void ULB_GA_NormalAttack::OnMeleeHit(AActor* HitActor, const FHitResult& HitResult, const FLB_DamageType& HitDamage)
 {
 	if (!IsActive() || !HasAuthority(&CurrentActivationInfo) || !IsValid(HitActor))
 	{
@@ -175,57 +176,17 @@ void ULB_GA_NormalAttack::OnMeleeHit(AActor* HitActor, const FHitResult& HitResu
 		}
 	}
 
-	if (!DamageEffectClass)
-	{
-		UE_LOG(LogLB, Warning, TEXT("%s: DamageEffectClass is not set. Skipping damage to %s."),
-		       *GetName(), *GetNameSafe(HitActor));
-		return;
-	}
+	// 피해 레벨 1 고정, 배율 = 판정 구간 배율. 계산은 GE의 ULB_ExecCalc_Damage
+	LBDamageUtility::ApplyHitDamage(GetAbilitySystemComponentFromActorInfo(), HitActor, HitDamage, DamageEffectClass,
+	                                1.f, 1.f, HitResult, GetAvatarActorFromActorInfo(), this);
+}
 
-	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
-	UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(HitActor);
-	// ASC 또는 Health Attribute가 없는 Actor는 게임플레이 피해 대상이 아님
-	if (!SourceASC || !TargetASC || !TargetASC->HasAttributeSetForAttribute(ULB_AttributeSet::GetHealthAttribute()))
-	{
-		return;
-	}
-
-	// 이미 사망한 대상에게는 추가 피해를 적용하지 않음
-	if (TargetASC->HasMatchingGameplayTag(TAG_State_Death))
-	{
-		return;
-	}
-
-	// 팀의 단일 진실 소스는 ASC의 Team 태그. 팀을 판단할 수 없거나 같은 팀이면 피해 차단
-	const FGameplayTag SourceTeam = LBTeamTagUtility::FindTeamTag(SourceASC);
-	const FGameplayTag TargetTeam = LBTeamTagUtility::FindTeamTag(TargetASC);
-	if (!SourceTeam.IsValid() || !TargetTeam.IsValid())
-	{
-		UE_LOG(LogLB, Warning, TEXT("%s: Missing Team tag (Source %s: %s, Target %s: %s). Skipping damage."),
-		       *GetName(), *GetNameSafe(SourceASC->GetAvatarActor()), *SourceTeam.ToString(),
-		       *GetNameSafe(HitActor), *TargetTeam.ToString());
-		return;
-	}
-
-	if (SourceTeam == TargetTeam)
-	{
-		return;
-	}
-
-	const float Attack = SourceASC->GetNumericAttribute(ULB_AttributeSet::GetAttackAttribute());
-	const float Armor = TargetASC->GetNumericAttribute(ULB_AttributeSet::GetArmorAttribute());
-	const float Damage = FMath::Max(1.f, Attack - Armor);
-
-	FGameplayEffectSpecHandle SpecHandle = MakeOutgoingGameplayEffectSpec(DamageEffectClass, GetAbilityLevel());
-	if (!SpecHandle.IsValid())
-	{
-		return;
-	}
-
-	SpecHandle.Data->GetContext().AddHitResult(HitResult, true);
-	SpecHandle.Data->SetSetByCallerMagnitude(TAG_Data_Damage, Damage);
-
-	SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
+void ULB_GA_NormalAttack::GetProjectileDamageParams(TSubclassOf<UGameplayEffect>& OutFallbackEffect,
+                                                    float& OutEffectLevel, float& OutExtraMultiplier) const
+{
+	OutFallbackEffect = DamageEffectClass;
+	OutEffectLevel = 1.f;
+	OutExtraMultiplier = 1.f;
 }
 
 void ULB_GA_NormalAttack::UnbindMeleeHit()
