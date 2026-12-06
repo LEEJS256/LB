@@ -131,7 +131,8 @@ void ULB_QuickSlotComponent::Server_SetSlot_Implementation(ELB_QuickSlotType Typ
 
 void ULB_QuickSlotComponent::SwapSlots(ELB_QuickSlotType Type, int32 IndexA, int32 IndexB)
 {
-	if (IndexA == IndexB) return;
+	if (IndexA == IndexB)
+		return;
 	Server_SwapSlots(Type, IndexA, IndexB);
 }
 
@@ -153,15 +154,11 @@ void ULB_QuickSlotComponent::Server_SwapSlots_Implementation(ELB_QuickSlotType T
 void ULB_QuickSlotComponent::UseSkillSlot(int32 Index)
 {
 	if (!SkillSlots.IsValidIndex(Index) || SkillSlots[Index].SkillCode.IsNone())
-	{
 		return;
-	}
 
 	const ULB_DA_SkillInfo* Info = GetSkillInfo(SkillSlots[Index].SkillCode);
 	if (!Info || !Info->AbilityClass)
-	{
 		return;
-	}
 
 	if (UAbilitySystemComponent* ASC = GetASC())
 	{
@@ -186,7 +183,8 @@ void ULB_QuickSlotComponent::Server_UseItemSlot_Implementation(int32 Index)
 	}
  
 	ULB_InventoryComponent* Inv = GetInventory();
-	if (!Inv) return;
+	if (!Inv)
+		return;
  
 	// 같은 아이템이 여러 스택이어도 첫 번째(수량 > 0) 스택부터 사용
 	FGuid ItemInstanceId;
