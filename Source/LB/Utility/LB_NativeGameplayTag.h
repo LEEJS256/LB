@@ -21,6 +21,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_ATKType_Crit);
 
 // SetByCaller 키
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_Damage);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_DamageMultiplier);	// 피해 배율 SetByCaller (ULB_ExecCalc_Damage가 읽음)
 
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Input);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Input_Normal);
@@ -84,6 +85,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Death);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Start);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_End);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Projectile_Spawn);	// LB Spawn Projectile 노티파이 → GA가 투사체 스폰 (Payload.OptionalObject = 노티파이)
 // 몬스터 StateTree 이벤트: 플레이어 Pawn이 새로 Possess되어 탐색 대상이 생김
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_AI_PlayerAvailable);
 

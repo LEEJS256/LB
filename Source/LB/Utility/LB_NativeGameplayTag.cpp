@@ -18,6 +18,7 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_ATKType_Normal, "ATKType.Normal");
 UE_DEFINE_GAMEPLAY_TAG(TAG_ATKType_Crit, "ATKType.Crit");
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_Damage, "Data.Damage");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Data_DamageMultiplier, "Data.DamageMultiplier");
 
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Input, "Input");
@@ -77,6 +78,7 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_Event, "Event");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event_Start, "Event.Start");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event_Death,   "Event.Death");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event_End,   "Event.End");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Event_Projectile_Spawn, "Event.Projectile.Spawn");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event_AI_PlayerAvailable, "Event.AI.PlayerAvailable");
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Weapon			, "Weapon");
