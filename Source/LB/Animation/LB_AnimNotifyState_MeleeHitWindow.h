@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimNotifies/AnimNotifyState.h"
 #include "Component/LB_MeleeHitboxComponent.h"
+#include "Utility/LB_DamageType.h"
 #include "LB_AnimNotifyState_MeleeHitWindow.generated.h"
 
 /**
@@ -34,6 +35,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Hitbox", meta = (ShowOnlyInnerProperties))
 	FLB_MeleeHitboxSettings HitboxSettings;
 
+	// 이 구간의 피해 GE / 배율 / 추가 GE. GE를 비워두면 공격 GA의 DamageEffectClass 사용
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Damage", meta = (ShowOnlyInnerProperties))
+	FLB_DamageType HitDamage;
+	
 protected:
 #if WITH_EDITORONLY_DATA
 	UPROPERTY(EditAnywhere, Category = "LB|Hitbox|Preview")

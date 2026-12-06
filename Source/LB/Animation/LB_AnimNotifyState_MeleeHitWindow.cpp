@@ -53,7 +53,7 @@ void ULB_AnimNotifyState_MeleeHitWindow::NotifyBegin(USkeletalMeshComponent* Mes
 	// 에디터 미리보기 Actor처럼 판정 컴포넌트가 없으면 아무것도 하지 않음
 	if (ULB_MeleeHitboxComponent* Hitbox = FindHitbox(MeshComp))
 	{
-		Hitbox->BeginHitWindow(HitboxSettings);
+		Hitbox->BeginHitWindow(HitboxSettings, HitDamage);
 	}
 }
 
@@ -70,6 +70,11 @@ void ULB_AnimNotifyState_MeleeHitWindow::NotifyEnd(USkeletalMeshComponent* MeshC
 
 FString ULB_AnimNotifyState_MeleeHitWindow::GetNotifyName_Implementation() const
 {
+	// 타임라인에서 구간별 배율을 바로 확인할 수 있게 표시 (1배는 생략)
+	if (!FMath::IsNearlyEqual(HitDamage.DamageMultiplier, 1.f))
+	{
+		return FString::Printf(TEXT("Melee Hit Window x%.2g"), HitDamage.DamageMultiplier);
+	}
 	return TEXT("Melee Hit Window");
 }
 

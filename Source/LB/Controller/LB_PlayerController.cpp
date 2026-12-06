@@ -587,6 +587,25 @@ void ALB_PlayerController::Dodge(const FInputActionValue& Value)
 	if (!ASC || ASC->GetAvatarActor() != GetPawn())
 		return;
 
+	bool bForwardedToActive = false;
+	for (FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		if (!Spec.IsActive() || !Spec.Ability || !Spec.Ability->GetAssetTags().HasAny(DodgeTagContainer))
+			continue;
+
+		ASC->AbilitySpecInputPressed(Spec);
+
+		if (const UGameplayAbility* Instance = Spec.GetPrimaryInstance())
+		{
+			ASC->InvokeReplicatedEvent(EAbilityGenericReplicatedEvent::InputPressed, Spec.Handle,
+									   Instance->GetCurrentActivationInfo().GetActivationPredictionKey());
+		}
+		bForwardedToActive = true;
+	}
+
+	if (bForwardedToActive)
+		return;
+	
 	ASC->TryActivateAbilitiesByTag(DodgeTagContainer);
 }
 

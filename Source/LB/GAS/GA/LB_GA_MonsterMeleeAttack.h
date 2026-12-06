@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GAS/GA/LB_GameplayAbility.h"
+#include "Utility/LB_DamageType.h"
 #include "LB_GA_MonsterMeleeAttack.generated.h"
 
 class UAnimMontage;
@@ -41,14 +42,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Attack", meta = (ClampMin = "0.01"))
 	float MontagePlayRate = 1.f;
 
-	// Data.Damage SetByCaller로 Health를 감소시키는 피해 GE
+	// 기본 피해 GE (Executions에 ULB_ExecCalc_Damage). 판정 구간(MeleeHitWindow)에 GE를 지정하면 그쪽을 사용
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Attack")
 	TSubclassOf<UGameplayEffect> DamageEffectClass;
 
 private:
-	// 서버에서 Hitbox 명중 시 팀·사망·Health 필터 후 피해 GE 적용
+	// 서버에서 Hitbox 명중 시 LBDamageUtility로 필터(팀·사망·Health) + 피해 GE 적용
 	UFUNCTION()
-	void OnMeleeHit(AActor* HitActor, const FHitResult& HitResult);
+	void OnMeleeHit(AActor* HitActor, const FHitResult& HitResult, const FLB_DamageType& HitDamage);
+
 
 	// 이번 실행의 Hitbox 구독 해제. 중복 호출에도 안전
 	void UnbindMeleeHit();

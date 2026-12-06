@@ -5,6 +5,7 @@
 #include "GameplayTagContainer.h"
 #include "NativeGameplayTags.h"
 
+LB_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Dash);
 
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Team);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Team_Player);
@@ -20,6 +21,10 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_ATKType_Crit);
 
 // SetByCaller 키
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_Damage);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_DamageMultiplier);	// 피해 배율 SetByCaller (ULB_ExecCalc_Damage가 읽음)
+
+// 스킬 쿨타임 부모 태그. 스킬별 하위 태그(Cooldown.Skill.4100 등)는 에디터 GameplayTags에서 추가
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Skill);
 
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Input);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Input_Normal);
@@ -83,6 +88,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Death);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Start);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_End);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Projectile_Spawn);	// LB Spawn Projectile 노티파이 → GA가 투사체 스폰 (Payload.OptionalObject = 노티파이)
 // 몬스터 StateTree 이벤트: 플레이어 Pawn이 새로 Possess되어 탐색 대상이 생김
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_AI_PlayerAvailable);
 
