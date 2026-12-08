@@ -23,4 +23,7 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "LB|Data")
 	TSoftObjectPtr<UDataTable> MasterSkillTable;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Data")
+	TSoftObjectPtr<UDataTable> CameraShakeData;
 };
