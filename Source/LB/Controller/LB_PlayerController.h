@@ -6,6 +6,7 @@
 #include "GameplayTagContainer.h"
 #include "GameFramework/PlayerController.h"
 #include "Data/Dungeon/LB_DungeonRoomTypes.h"
+#include "Subsystem/LB_CameraSubsystem.h"
 #include "LB_PlayerController.generated.h"
 
 class UInputMappingContext;
@@ -73,6 +74,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI")
 	TObjectPtr<ULB_DMGFontManager> DamageNumberManager;
 
+	// 카메라 매니저(ULB_CameraSubsystem) 설정: 최대 쉐이크 개수, 휠 줌 범위/속도. SetupInputComponent에서 로컬 컨트롤러만 넘김
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Camera")
+	FLB_CameraSettings CameraSettings;
+
 #pragma region INPUT_AREA
 	// 에디터에서 생성한 /Game/LB/Input/IMC_Player를 BP_PlayerController Class Defaults에서 연결
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
@@ -119,6 +124,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
 	TObjectPtr<UInputAction> StrongAttackAction;
 
+	// 카메라 줌 - 마우스 휠 (Axis1D)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> ZoomAction;
+
+	// 카메라 좌우 회전 - 마우스 우클릭 홀드 (Digital)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> CameraOrbitAction;
+
+	// 카메라 회전량 - Mouse XY (Axis2D). 우클릭 중일 때만 반영
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> CameraLookAction;
+
 #pragma endregion
 
 private:
@@ -155,6 +172,10 @@ private:
 	void Dodge(const FInputActionValue& Value);
 	void OnNormalAttackStarted(const FInputActionValue& Value);
 	void StrongATK(const FInputActionValue& Value);
+	void OnZoom(const FInputActionValue& Value);
+	void OnCameraOrbitStarted(const FInputActionValue& Value);
+	void OnCameraOrbitCompleted(const FInputActionValue& Value);
+	void OnCameraLook(const FInputActionValue& Value);
 
 	void OnSkillSlot(int32 Index);
 	void OnItemSlot(int32 Index);

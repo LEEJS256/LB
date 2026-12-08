@@ -58,6 +58,12 @@ void ALB_PlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
+	// SetPlayer 이후(LocalPlayer가 붙은 뒤)에 불리는 로컬 전용 지점이라 여기서 카메라 설정을 넘김
+	if (ULB_CameraSubsystem* CameraSubsystem = ULB_CameraSubsystem::Get(this))
+	{
+		CameraSubsystem->SetCameraSettings(CameraSettings);
+	}
+
 	if (ULocalPlayer* LocalPlayer = GetLocalPlayer())
 	{
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = LocalPlayer->GetSubsystem<
@@ -120,6 +126,23 @@ void ALB_PlayerController::SetupInputComponent()
 		{
 			EnhancedInputComponent->BindAction(StrongAttackAction, ETriggerEvent::Completed, this,
 			                                   &ALB_PlayerController::StrongATK);
+		}
+		if (ZoomAction)
+		{
+			EnhancedInputComponent->BindAction(ZoomAction, ETriggerEvent::Triggered, this,
+			                                   &ALB_PlayerController::OnZoom);
+		}
+		if (CameraOrbitAction)
+		{
+			EnhancedInputComponent->BindAction(CameraOrbitAction, ETriggerEvent::Started, this,
+			                                   &ALB_PlayerController::OnCameraOrbitStarted);
+			EnhancedInputComponent->BindAction(CameraOrbitAction, ETriggerEvent::Completed, this,
+			                                   &ALB_PlayerController::OnCameraOrbitCompleted);
+		}
+		if (CameraLookAction)
+		{
+			EnhancedInputComponent->BindAction(CameraLookAction, ETriggerEvent::Triggered, this,
+			                                   &ALB_PlayerController::OnCameraLook);
 		}
 
 	
@@ -635,6 +658,43 @@ void ALB_PlayerController::StrongATK(const FInputActionValue& Value)
 		return;
 
 	BattleComp->RequestComboInput(TAG_Input_Strong);
+}
+
+void ALB_PlayerController::OnZoom(const FInputActionValue& Value)
+{
+	// 줌은 로컬 화면 전용이라 서버로 보내지 않음
+	ULB_CameraSubsystem* CameraSubsystem = ULB_CameraSubsystem::Get(this);
+	if (!CameraSubsystem)
+		return;
+
+	CameraSubsystem->AddZoomInput(Value.Get<float>());
+}
+
+void ALB_PlayerController::OnCameraOrbitStarted(const FInputActionValue& Value)
+{
+	ULB_CameraSubsystem* CameraSubsystem = ULB_CameraSubsystem::Get(this);
+	if (!CameraSubsystem)
+		return;
+
+	CameraSubsystem->BeginOrbit();
+}
+
+void ALB_PlayerController::OnCameraOrbitCompleted(const FInputActionValue& Value)
+{
+	ULB_CameraSubsystem* CameraSubsystem = ULB_CameraSubsystem::Get(this);
+	if (!CameraSubsystem)
+		return;
+
+	CameraSubsystem->EndOrbit();
+}
+
+void ALB_PlayerController::OnCameraLook(const FInputActionValue& Value)
+{
+	ULB_CameraSubsystem* CameraSubsystem = ULB_CameraSubsystem::Get(this);
+	if (!CameraSubsystem)
+		return;
+
+	CameraSubsystem->AddOrbitInput(Value.Get<FVector2D>());
 }
 
 void ALB_PlayerController::OnSkillSlot(int32 Index)
