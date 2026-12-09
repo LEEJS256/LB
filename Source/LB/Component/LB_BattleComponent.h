@@ -32,7 +32,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LB|Battle")
 	bool RequestAttackByTag(const FGameplayTag& AttackTag);
 
-	//State.ATK사라지면 알림해주는 함수
+	// State.Action.Attacking 생기거나 사라지면 알림 (전투 모드 진입/해제)
 	void BindCombatStateEvents();
 
 #pragma region Combo
