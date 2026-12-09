@@ -12,7 +12,6 @@
 #include "LB.h"
 #include "Object/Destructible/LB_DestructibleProp.h"
 #include "Component/LB_BattleComponent.h"
-#include "PlayerState/LB_PlayerState.h"
 #include "Utility/LB_DamageUtility.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
@@ -25,8 +24,17 @@ ULB_GA_NormalAttack::ULB_GA_NormalAttack()
 
 	// ActivationOwnedTags는 활성화 시 부여되고 EndAbility에서 자동 제거되므로 어떤 종료 경로에서도 남지 않음
 	ActivationOwnedTags.AddTag(TAG_State_Action_Attacking);
-	ActivationOwnedTags.AddTag(TAG_State_Movement_FacingLocked);
-	ActivationOwnedTags.AddTag(TAG_State_Movement_Blocked);
+	ActivationOwnedTags.AddTag(TAG_State_Block_Move);
+	ActivationOwnedTags.AddTag(TAG_State_Block_Jump);
+	ActivationOwnedTags.AddTag(TAG_State_Block_Rotate);
+
+	// 콤보는 같은 GA 재발동 구조라 Action.Attacking은 넣지 않는다
+	ActivationBlockedTags.AddTag(TAG_State_Action_Skill);
+	ActivationBlockedTags.AddTag(TAG_State_Action_Dodge);
+	ActivationBlockedTags.AddTag(TAG_State_Hit);
+	ActivationBlockedTags.AddTag(TAG_State_Death);
+
+	CancelAbilitiesWithTag.AddTag(TAG_Ability_Sprint);
 }
 
 void ULB_GA_NormalAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
@@ -47,21 +55,12 @@ void ULB_GA_NormalAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	}
 	ALB_PlayerCharacter* Character = Cast<ALB_PlayerCharacter>(ActorInfo->AvatarActor.Get());
 
-	// 몬스터 Avatar는 플레이어 캐릭터가 아니므로 PlayerState 태그는 플레이어일 때만 처리
-	ALB_PlayerState* PS = Character ? Character->GetPlayerState<ALB_PlayerState>() : nullptr;
-
-	if (PS)
-	{
-		PS->AddStateTag(TAG_State_ATK);
-
-	}
-
 
 	const AActor* Avatar = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
 	if (ULB_MeleeHitboxComponent* Hitbox = Avatar ? Avatar->FindComponentByClass<ULB_MeleeHitboxComponent>() : nullptr)
 	{
 		// 판정 Box가 Character 클래스에 의존하지 않도록 이번 공격의 X 방향을 Montage 시작 전에 전달
-		// 공격 중에는 FacingLocked 태그로 방향이 고정되므로 활성화 시점 값으로 충분
+		// 공격 중에는 Block.Rotate 태그로 방향이 고정되므로 활성화 시점 값으로 충분
 		if (const ALB_PlayerCharacter* PlayerCharacter = Cast<ALB_PlayerCharacter>(Avatar))
 		{
 			Hitbox->SetAttackDirectionX(PlayerCharacter->GetFacing() == ELB_FacingDirection::Left ? -1.f : 1.f);
@@ -127,18 +126,9 @@ void ULB_GA_NormalAttack::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	// 모든 종료 경로에서 명중 구독 해제 (중복 호출에도 안전)
 	UnbindMeleeHit();
 
-	ALB_PlayerCharacter* Character = Cast<ALB_PlayerCharacter>(ActorInfo->AvatarActor.Get());
-
-	// 몬스터 Avatar는 플레이어 캐릭터가 아니므로 PlayerState 태그는 플레이어일 때만 처리
-	ALB_PlayerState* PS = Character ? Character->GetPlayerState<ALB_PlayerState>() : nullptr;
-
-	if (PS)
-	{
-		PS->RemoveStateTag(TAG_State_ATK);
-	}
-
-
-	if (ULB_BattleComponent* BattleComp = Character->GetBattleComponent())
+	// State.Action.Attacking 등 OwnedTags는 Super::EndAbility에서 자동 제거
+	ALB_PlayerCharacter* Character = ActorInfo ? Cast<ALB_PlayerCharacter>(ActorInfo->AvatarActor.Get()) : nullptr;
+	if (ULB_BattleComponent* BattleComp = Character ? Character->GetBattleComponent() : nullptr)
 	{
 		BattleComp->ResetCombo();
 	}

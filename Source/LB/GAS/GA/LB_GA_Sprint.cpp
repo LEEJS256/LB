@@ -6,10 +6,20 @@
 #include "Character/LB_PlayerCharacter.h"
 #include "Abilities/Tasks/AbilityTask_WaitAttributeChange.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
-#include "PlayerState/LB_PlayerState.h"
+#include "Utility/LB_NativeGameplayTag.h"
 
 ULB_GA_Sprint::ULB_GA_Sprint()
 {
+	SetAssetTags(FGameplayTagContainer(TAG_Ability_Sprint));
+
+	// 스프린트 중 표시. EndAbility에서 자동 제거 (예전 State.Run Loose 태그 대체)
+	ActivationOwnedTags.AddTag(TAG_State_Action_Sprint);
+
+	ActivationBlockedTags.AddTag(TAG_State_Action_Attacking);
+	ActivationBlockedTags.AddTag(TAG_State_Action_Skill);
+	ActivationBlockedTags.AddTag(TAG_State_Action_Dodge);
+	ActivationBlockedTags.AddTag(TAG_State_Hit);
+	ActivationBlockedTags.AddTag(TAG_State_Death);
 }
 
 void ULB_GA_Sprint::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -28,14 +38,7 @@ void ULB_GA_Sprint::ActivateAbility(const FGameplayAbilitySpecHandle Handle, con
 		return;
 	}
 
-	
-	ALB_PlayerState* PS= Character->GetPlayerState<ALB_PlayerState>(); 
 
-	if (PS)
-	{
-		PS->AddStateTag(TAG_State_Run);
-	}
-	
 	//코스트 소모
 	if (GE_SprintCost)
 	{
@@ -73,19 +76,7 @@ void ULB_GA_Sprint::EndAbility(const FGameplayAbilitySpecHandle Handle, const FG
 	DrainHandle.Invalidate();
 	SpeedHandle.Invalidate();
 
-	if (ALB_PlayerCharacter* Character = Cast<ALB_PlayerCharacter>(GetAvatarActorFromActorInfo()))
-	{
-		// Character->SetSprinting(false);
-		
-		ALB_PlayerState* PS= Character->GetPlayerState<ALB_PlayerState>(); 
 
-		if (PS)
-		{
-			PS->RemoveStateTag(TAG_State_Run);
-		}
-	}
-
-	
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
