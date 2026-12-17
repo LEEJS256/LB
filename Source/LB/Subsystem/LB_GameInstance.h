@@ -26,4 +26,7 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "LB|Data")
 	TSoftObjectPtr<UDataTable> CameraShakeData;
+
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Data")
+	TSoftObjectPtr<UDataTable> SoundData;
 };
