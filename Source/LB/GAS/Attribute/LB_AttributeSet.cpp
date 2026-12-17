@@ -228,7 +228,30 @@ void ULB_AttributeSet::HandleIncomingDamage(const FGameplayEffectModCallbackData
 	if (GetHealth() <= 0.f)
 	{
 		SendDeathEvent(Data);
+		return;
 	}
+
+	// 살아있으면 피격 이벤트 → ULB_GA_HitReact (서버에서만 실행되는 경로)
+	// 세기는 피해 Spec의 SetByCaller Data.HitReact (0 없음 / 1 약 / 2 강). 값이 없는 GE는 약피격으로 처리
+	const int32 HitReactValue = FMath::RoundToInt(Data.EffectSpec.GetSetByCallerMagnitude(TAG_Data_HitReact, false, 1.f));
+	if (HitReactValue <= 0)
+		return;
+
+	// Event.Hit.Light / Heavy. GA는 부모 태그 Event.Hit로 트리거되고 EventTag로 세기를 구분한다
+	const FGameplayTag HitEventTag = HitReactValue >= 2 ? TAG_Event_Hit_Heavy : TAG_Event_Hit_Light;
+
+	// Instigator = 원래 시전자(플레이어면 PlayerState), OptionalObject = 실제로 때린 액터(근접은 캐릭터, 투사체는 투사체)
+	// EventMagnitude = 피격 모션 랜덤 값(0~1). 서버가 정해서 같은 Payload가 클라로 가므로 서버/클라가 같은 섹션을 재생
+	const FGameplayEffectContextHandle& Context = Data.EffectSpec.GetContext();
+
+	FGameplayEventData Payload;
+	Payload.EventTag       = HitEventTag;
+	Payload.Instigator     = Context.GetOriginalInstigator();
+	Payload.Target         = ASC->GetAvatarActor();
+	Payload.OptionalObject = Context.GetEffectCauser();
+	Payload.EventMagnitude = FMath::FRand();
+	Payload.ContextHandle  = Context;
+	ASC->HandleGameplayEvent(HitEventTag, &Payload);
 }
 
 void ULB_AttributeSet::SendDeathEvent(const FGameplayEffectModCallbackData& Data)
