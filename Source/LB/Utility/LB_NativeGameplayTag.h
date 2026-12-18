@@ -19,6 +19,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_CameraShake_Hit);		// 피격
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_CameraShake_HeavyHit);	// 강피격 / 평타 막타
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_CameraShake_Skill);		// 스킬
 #pragma endregion
+LB_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Dash);
 
 #pragma region Sound
 // 사운드 (SoundData DT 행 이름). 세부 태그는 부모 행으로 폴백: Sound.SFX.Hit.Sword → Sound.SFX.Hit → Sound.SFX
@@ -152,6 +153,10 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_ATKType_Crit);
 #pragma region SetByCaller
 // SetByCaller 키
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_Damage);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_DamageMultiplier);	// 피해 배율 SetByCaller (ULB_ExecCalc_Damage가 읽음)
+
+// 스킬 쿨타임 부모 태그. 스킬별 하위 태그(Cooldown.Skill.4100 등)는 에디터 GameplayTags에서 추가
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Skill);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_DamageMultiplier);	// 피해 배율 SetByCaller (ULB_ExecCalc_Damage가 읽음)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_HitReact);			// 피격 세기 SetByCaller (ELB_HitReactType 값, AttributeSet이 읽음)
 #pragma endregion

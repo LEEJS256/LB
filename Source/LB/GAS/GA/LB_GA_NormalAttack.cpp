@@ -13,6 +13,8 @@
 #include "Object/Destructible/LB_DestructibleProp.h"
 #include "Component/LB_BattleComponent.h"
 #include "Utility/LB_DamageUtility.h"
+#include "PlayerState/LB_PlayerState.h"
+#include "Utility/LB_DamageUtility.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
 ULB_GA_NormalAttack::ULB_GA_NormalAttack()
