@@ -67,6 +67,24 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Style")
 	FLB_QuickSlotTextStyle CountStyle = FLB_QuickSlotTextStyle::CountDefault();
 
+	// ---- 사운드 (Sound.UI.*, 비우면 안 남) ----
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Sound")
+	FGameplayTag HoverSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Sound")
+	FGameplayTag ClickSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Sound")
+	FGameplayTag DragSound;
+
+	/** 이 칸에 무언가를 떨궈 등록했을 때 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Sound")
+	FGameplayTag DropSound;
+
+	/** 우클릭으로 칸을 비웠을 때 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Sound")
+	FGameplayTag ClearSound;
+
 private:
 	UFUNCTION()
 	void HandleSlotChanged(ELB_QuickSlotType Type, int32 Index);
@@ -76,6 +94,9 @@ private:
 
 	void HandleSlotDropped(FName SrcGroup, int32 SrcIndex, int32 DstIndex);
 	void HandleClearRequested();
+	void HandleHovered();
+	void HandleClicked();
+	void HandleDragStarted();
 
 	void RefreshFromComponent();
 	void ApplyState();

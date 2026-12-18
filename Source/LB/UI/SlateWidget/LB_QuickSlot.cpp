@@ -6,12 +6,19 @@
 #include "PaperSprite.h"
 #include "Data/LB_DA_SkillInfo.h"
 #include "Subsystem/LB_GISubsystem_Data.h"
+#include "Utility/LB_NativeGameplayTag.h"
 
 
 ULB_QuickSlot::ULB_QuickSlot(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
 	ItemTooltipClass = FindDefaultTooltipClass();
+
+	HoverSound = TAG_Sound_UI_Hover;
+	ClickSound = TAG_Sound_UI_Click;
+	DragSound = TAG_Sound_UI_Drag;
+	DropSound = TAG_Sound_UI_Drop;
+	ClearSound = TAG_Sound_UI_Unequip;
 }
 
 TSharedRef<SLB_SquareBox> ULB_QuickSlot::CreateSquareBox()
@@ -23,7 +30,10 @@ TSharedRef<SLB_SquareBox> ULB_QuickSlot::CreateSquareBox()
 		.HotkeyStyle(HotkeyStyle)
 		.CountStyle(CountStyle)
 		.OnSlotDropped(FLB_OnSlotDropped::CreateUObject(this, &ULB_QuickSlot::HandleSlotDropped))
-		.OnClearRequested(FLB_OnQuickSlotClear::CreateUObject(this, &ULB_QuickSlot::HandleClearRequested));
+		.OnClearRequested(FLB_OnQuickSlotClear::CreateUObject(this, &ULB_QuickSlot::HandleClearRequested))
+		.OnHovered(FSimpleDelegate::CreateUObject(this, &ULB_QuickSlot::HandleHovered))
+		.OnClicked(FSimpleDelegate::CreateUObject(this, &ULB_QuickSlot::HandleClicked))
+		.OnDragStarted(FSimpleDelegate::CreateUObject(this, &ULB_QuickSlot::HandleDragStarted));
 }
 
 TSharedPtr<SLB_QuickSlot> ULB_QuickSlot::GetQuickSlotBox() const
@@ -119,6 +129,7 @@ void ULB_QuickSlot::HandleQuickSlotUpdated(ELB_QuickSlotType InSlotType, int32 I
 
 void ULB_QuickSlot::HandleSlotDropped(FName SrcGroup, int32 SrcIndex, int32 DstIndex)
 {
+	PlaySlotSound(DropSound);
 	OnSlotDropped.Broadcast(SlotType, SrcGroup, SrcIndex, DstIndex);
 }
 
@@ -126,8 +137,28 @@ void ULB_QuickSlot::HandleClearRequested()
 {
 	if (Component.IsValid())
 	{
+		// 빈 칸 우클릭은 소리 없음
+		const FLB_QuickSlotEntry Entry = Component->GetEntry(SlotType, SlotIndex);
+		if (!Entry.ItemCode.IsNone() || !Entry.SkillCode.IsNone())
+			PlaySlotSound(ClearSound);
+
 		Component->ClearSlot(SlotType, SlotIndex);
 	}
+}
+
+void ULB_QuickSlot::HandleHovered()
+{
+	PlaySlotSound(HoverSound);
+}
+
+void ULB_QuickSlot::HandleClicked()
+{
+	PlaySlotSound(ClickSound);
+}
+
+void ULB_QuickSlot::HandleDragStarted()
+{
+	PlaySlotSound(DragSound);
 }
 
 void ULB_QuickSlot::RefreshFromComponent()
