@@ -92,11 +92,32 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|EquipSlot")
 	TObjectPtr<UPaperSprite> EmptyIcon;
 
+	// ---- 사운드 (Sound.UI.*, 비우면 안 남) ----
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|EquipSlot|Sound")
+	FGameplayTag HoverSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|EquipSlot|Sound")
+	FGameplayTag ClickSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|EquipSlot|Sound")
+	FGameplayTag DragSound;
+
+	/** 이 칸의 아이템이 바뀌었을 때 (장착/교체/교환) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|EquipSlot|Sound")
+	FGameplayTag EquipSound;
+
+	/** 이 칸이 비었을 때 (해제) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|EquipSlot|Sound")
+	FGameplayTag UnequipSound;
+
 private:
 	void ApplyState();
 	void HandleEquipDropped(const FLB_EquipSlotKey& DstKey, FName SrcGroup, int32 SrcIndex);
 	void HandleUnequip(const FLB_EquipSlotKey& Key);
 	bool HandleCanAccept(const FLB_EquipSlotKey& DstKey, FName SrcGroup, int32 SrcIndex) const;
+	void HandleHovered();
+	void HandleClicked();
+	void HandleDragStarted();
 
 	TSharedPtr<SLB_EquipSlot> GetEquipSlot() const;
 
@@ -105,6 +126,9 @@ private:
 	TObjectPtr<UPaperSprite> Icon;
 
 	FName ItemCode = NAME_None;
+
+	/** 첫 갱신(창 열 때 장착 상태 채우기)에는 장착/해제 소리를 내지 않기 위한 플래그 */
+	bool bReceivedFirstItemState = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> EmptyTooltip;
