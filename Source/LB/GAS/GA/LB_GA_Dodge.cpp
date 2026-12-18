@@ -56,8 +56,8 @@ void ULB_GA_Dodge::ActivateAbility(const FGameplayAbilitySpecHandle Handle, cons
 		CachedDashDuration = DurValue;
 	}
 
-	// 2. 1타는 항상 스텝 (뒤 입력이면 뒷스텝)
-	const bool bBackward = IsHoldingBack(Character);
+	// 2. 1타는 항상 스텝 (기본 뒷스텝, 앞 입력일 때만 앞스텝)
+	const bool bBackward = !IsHoldingForward(Character);
 	CurrentDodgeType = bBackward ? ELB_DodgeType::StepBackward : ELB_DodgeType::StepForward;
 
 	const FLB_DodgeMotion& Motion = GetMotion(CurrentDodgeType);
@@ -111,8 +111,8 @@ void ULB_GA_Dodge::OnDodgeInputPressed(float TimeWaited)
 	if (!Character || !ASC || !DodgeMontage)
 		return;
 
-	// 2타는 누른 순간의 입력으로 앞/뒤 구르기 결정
-	const bool bBackward = IsHoldingBack(Character);
+	// 2타는 1타 스텝 방향을 그대로 이어감 (앞스텝 → 앞구르기, 뒷스텝 → 뒷구르기)
+	const bool bBackward = CurrentDodgeType == ELB_DodgeType::StepBackward;
 	const ELB_DodgeType NextType = bBackward ? ELB_DodgeType::RollBackward : ELB_DodgeType::RollForward;
 
 	const FLB_DodgeMotion& Motion = GetMotion(NextType);
@@ -226,13 +226,13 @@ FVector ULB_GA_Dodge::GetInputDirection(const ACharacter* Character) const
 	return Accel.GetSafeNormal();
 }
 
-bool ULB_GA_Dodge::IsHoldingBack(const ACharacter* Character) const
+bool ULB_GA_Dodge::IsHoldingForward(const ACharacter* Character) const
 {
 	const FVector Input = GetInputDirection(Character);
 	if (Input.IsNearlyZero())
 		return false;
 
-	return FVector::DotProduct(Input, GetFacingVector(Character)) < BackInputThreshold;
+	return FVector::DotProduct(Input, GetFacingVector(Character)) > ForwardInputThreshold;
 }
 
 void ULB_GA_Dodge::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -241,7 +241,7 @@ void ULB_GA_Dodge::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGa
 {
 	// 태스크는 Super에서 정리됨. 다음 발동은 다시 스텝부터
 	MoveTask = nullptr;
-	CurrentDodgeType = ELB_DodgeType::StepForward;
+	CurrentDodgeType = ELB_DodgeType::StepBackward;
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

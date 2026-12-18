@@ -76,8 +76,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Dodge")
 	FLB_DodgeMotion RollBackwardMotion;
 
-	// 좌우 입력 * 바라보는 방향 부호가 이 값보다 작으면 "뒤"
-	UPROPERTY(EditDefaultsOnly, Category="Dodge") float BackInputThreshold = -0.3f;
+	// 입력 방향 · 바라보는 방향이 이 값보다 크면 "앞" (그 외/무입력은 기본 뒤)
+	UPROPERTY(EditDefaultsOnly, Category="Dodge")
+	float ForwardInputThreshold = 0.3f;
 	
 	// Event.Ability.End
 	UPROPERTY(EditDefaultsOnly, Category = "Dodge")
@@ -101,7 +102,7 @@ private:
 
 	// 입력은 클라/서버 모두 값이 있는 CMC 가속도로 판단
 	FVector GetInputDirection(const ACharacter* Character) const;
-	bool IsHoldingBack(const ACharacter* Character) const;
+	bool IsHoldingForward(const ACharacter* Character) const;
 
 	void StartMove(ACharacter* Character, const FLB_DodgeMotion& Motion, bool bBackward);
 
@@ -110,7 +111,7 @@ private:
 		return Type == ELB_DodgeType::StepForward || Type == ELB_DodgeType::StepBackward;
 	}
 
-	ELB_DodgeType CurrentDodgeType = ELB_DodgeType::StepForward;
+	ELB_DodgeType CurrentDodgeType = ELB_DodgeType::StepBackward;
 
 	// 활성화 시점에 캐싱한 어트리뷰트 값
 	float CachedDashDistance = 0.f;
