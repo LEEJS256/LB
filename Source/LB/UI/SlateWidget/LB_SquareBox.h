@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ContentWidget.h"
 #include "UI/UI_Utility/FLB_SquareBoxStyle.h"
+#include "GameplayTagContainer.h"
 #include "LB_SquareBox.generated.h"
 
 
@@ -41,6 +42,9 @@ public:
 protected:
 
 	virtual const ULB_DA_ItemInfo* GetCurrentItemInfo() const;
+
+	/** 슬롯 UI 사운드 재생 (Sound.UI.*). 태그가 비어 있으면 아무것도 안 함 */
+	void PlaySlotSound(const FGameplayTag& SoundTag) const;
 
 	UPROPERTY(EditAnywhere, Category = "Tooltip")
 	TSubclassOf<ULB_ItemTooltip> ItemTooltipClass;

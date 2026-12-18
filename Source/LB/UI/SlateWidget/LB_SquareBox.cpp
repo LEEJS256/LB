@@ -4,6 +4,7 @@
 #include "Components/Widget.h"
 #include "Data/LB_DA_ItemInfo.h"
 #include "UI/LB_ItemTooltip.h"
+#include "Subsystem/LB_SoundSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Widgets/SNullWidget.h"
 
@@ -128,6 +129,15 @@ void ULB_SquareBox::SetStyle(const FLB_SquareBoxStyle& InStyle)
 const ULB_DA_ItemInfo* ULB_SquareBox::GetCurrentItemInfo() const
 {
 	return nullptr;
+}
+
+void ULB_SquareBox::PlaySlotSound(const FGameplayTag& SoundTag) const
+{
+	if (!SoundTag.IsValid())
+		return;
+
+	if (ULB_SoundSubsystem* Sound = ULB_SoundSubsystem::Get(this))
+		Sound->PlayUISound(SoundTag);
 }
 
 #if WITH_EDITOR
