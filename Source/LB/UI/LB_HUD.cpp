@@ -6,6 +6,27 @@
 #include "LB_PlayerStatus.h"
 #include "LB_SkillStatPanel.h"
 #include "Controller/LB_PlayerController.h"
+#include "Subsystem/LB_SoundSubsystem.h"
+#include "Utility/LB_NativeGameplayTag.h"
+
+namespace
+{
+	/** 창 표시 상태가 실제로 바뀔 때만 Open/Close 소리 */
+	void SetPanelVisibleWithSound(UWidget* Panel, bool bVisible)
+	{
+		if (!Panel)
+			return;
+
+		const bool bWasVisible = Panel->IsVisible();
+		Panel->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+		if (bWasVisible == bVisible)
+			return;
+
+		if (ULB_SoundSubsystem* Sound = ULB_SoundSubsystem::Get(Panel))
+			Sound->PlayUISound(bVisible ? TAG_Sound_UI_Open : TAG_Sound_UI_Close);
+	}
+}
 
 ULB_PlayerStatus* ULB_HUD::GetPlayerStatus(int32 SlotIndex) const
 {
@@ -31,11 +52,7 @@ bool ULB_HUD::IsChatInputOpen() const
 
 void ULB_HUD::ToggleInventory()
 {
-	if (!BP_Inventory)
-		return;
-	BP_Inventory->SetVisibility(IsInventoryVisible()
-		                            ? ESlateVisibility::Collapsed
-		                            : ESlateVisibility::Visible);
+	SetInventoryVisible(!IsInventoryVisible());
 }
 
 bool ULB_HUD::IsInventoryVisible() const
@@ -50,14 +67,12 @@ bool ULB_HUD::IsSkillStatVisible() const
 
 void ULB_HUD::SetInventoryVisible(bool bVisible)
 {
-	if (BP_Inventory)
-		BP_Inventory->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	SetPanelVisibleWithSound(BP_Inventory, bVisible);
 }
 
 void ULB_HUD::SetSkillInfoVisible(bool bVisible)
 {
-	if (BP_SkillInfo)
-		BP_SkillInfo->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	SetPanelVisibleWithSound(BP_SkillInfo, bVisible);
 }
 
 void ULB_HUD::NativeConstruct()
