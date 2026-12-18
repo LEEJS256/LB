@@ -18,7 +18,11 @@ class LB_API ULB_DA_ConsumableInfo : public ULB_DA_ItemInfo
 	GENERATED_BODY()
 
 public:
-	ULB_DA_ConsumableInfo() { ItemTypeTag = TAG_Item_Consumable; }
+	ULB_DA_ConsumableInfo()
+	{
+		ItemTypeTag = TAG_Item_Consumable;
+		UseSound = TAG_Sound_UI_Potion;
+	}
 
 	virtual void GetTooltipLines(TArray<FLB_TooltipLine>& Out) const override;
 
@@ -29,4 +33,8 @@ public:
 	/** (구) Effects가 비어 있을 때만 HP 회복 줄로 표시. 에셋 값을 Effects로 옮긴 뒤 삭제해도 됨 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Consumable")
 	float HealAmount = 0.f;
+
+	/** 사용했을 때 사용한 본인 화면에서만 나는 소리 (Sound.UI.*). 비우면 소리 없음 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Consumable|Sound")
+	FGameplayTag UseSound;
 };
