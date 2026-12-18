@@ -75,7 +75,7 @@ void ULB_BattleComponent::BindCombatStateEvents()
 	UAbilitySystemComponent* ASC = ResolveAbilitySystemComponent();
 	if (!ASC) return;
 
-	ASC->RegisterGameplayTagEvent(TAG_State_ATK, EGameplayTagEventType::NewOrRemoved)
+	ASC->RegisterGameplayTagEvent(TAG_State_Action_Attacking, EGameplayTagEventType::NewOrRemoved)
 		.AddUObject(this, &ULB_BattleComponent::OnATKTagChanged);
 	bATKBound = true;
 }
@@ -105,7 +105,7 @@ bool ULB_BattleComponent::RequestComboInput(const FGameplayTag& InputTag)
 	if (!CanRequestAttack(ASC) || !InputTag.IsValid()) return false;
 
 	// 콤보 진행 중: 윈도우 열려있을 때만 버퍼에 저장
-	if (ASC->HasMatchingGameplayTag(TAG_State_ATK))
+	if (ASC->HasMatchingGameplayTag(TAG_State_Action_Attacking))
 	{
 		if (bComboWindowOpen)
 		{

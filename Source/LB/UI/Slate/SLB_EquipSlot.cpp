@@ -10,6 +10,9 @@ void SLB_EquipSlot::Construct(const FArguments& InArgs)
 	OnEquipDropped = InArgs._OnEquipDropped;
 	OnUnequip = InArgs._OnUnequip;
 	CanAcceptDrop = InArgs._CanAcceptDrop;
+	OnHovered = InArgs._OnHovered;
+	OnClicked = InArgs._OnClicked;
+	OnDragStarted = InArgs._OnDragStarted;
 
 	SLB_SquareBox::Construct(
 		SLB_SquareBox::FArguments()
@@ -65,6 +68,12 @@ FSlateColor SLB_EquipSlot::GetIconColor() const
 
 // ---------- 마우스 ----------
 
+void SLB_EquipSlot::OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	SLB_SquareBox::OnMouseEnter(MyGeometry, MouseEvent);
+	OnHovered.ExecuteIfBound();
+}
+
 FReply SLB_EquipSlot::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
 	if (!HasItem())
@@ -73,6 +82,7 @@ FReply SLB_EquipSlot::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	}
 	if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
+		OnClicked.ExecuteIfBound();
 		return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
 	}
 	if (MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
@@ -91,6 +101,7 @@ FReply SLB_EquipSlot::OnDragDetected(const FGeometry& MyGeometry, const FPointer
 	}
 	TSharedRef<FLB_SlotDragDropOp> Op = FLB_SlotDragDropOp::Create(Group, SlotIndex, &ItemBrush);
 	Op->EquipKey = SlotKey;
+	OnDragStarted.ExecuteIfBound();
 	return FReply::Handled().BeginDragDrop(Op);
 }
 

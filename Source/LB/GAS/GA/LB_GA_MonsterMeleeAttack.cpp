@@ -24,8 +24,8 @@ ULB_GA_MonsterMeleeAttack::ULB_GA_MonsterMeleeAttack()
 
 	// ActivationOwnedTags는 활성화 시 부여되고 EndAbility에서 자동 제거되므로 어떤 종료 경로에서도 남지 않음
 	ActivationOwnedTags.AddTag(TAG_State_Action_Attacking);
-	ActivationOwnedTags.AddTag(TAG_State_Movement_FacingLocked);
-	ActivationOwnedTags.AddTag(TAG_State_Movement_Blocked);
+	ActivationOwnedTags.AddTag(TAG_State_Block_Move);
+	ActivationOwnedTags.AddTag(TAG_State_Block_Rotate);
 
 	ActivationBlockedTags.AddTag(TAG_State_Death);
 	ActivationBlockedTags.AddTag(TAG_State_Action_Attacking);

@@ -16,6 +16,8 @@
 #include "Equipment/LB_Equipment.h"
 #include "GameFramework/Pawn.h"
 #include "Object/Item/LB_DropItem.h"
+#include "Data/LB_DA_ConsumableInfo.h"
+#include "Subsystem/LB_SoundSubsystem.h"
 
 // ============================================================
 // 생명주기 / 복제
@@ -202,6 +204,12 @@ void ULB_InventoryComponent::ExpandInventory(int32 AddCount)
 void ULB_InventoryComponent::Server_UseItem_Implementation(FGuid ItemInstanceId)
 {
 	UseItem(ItemInstanceId);
+}
+
+void ULB_InventoryComponent::Client_PlayUISound_Implementation(FGameplayTag SoundTag)
+{
+	if (ULB_SoundSubsystem* Sound = ULB_SoundSubsystem::Get(this))
+		Sound->PlayUISound(SoundTag);
 }
 
 void ULB_InventoryComponent::Server_MoveItem_Implementation(int32 SrcIndex, int32 DstIndex)
@@ -566,7 +574,15 @@ bool ULB_InventoryComponent::UseItem(FGuid ItemInstanceId)
 			if (!GE) continue;
 			ASC->ApplyGameplayEffectToSelf(GE->GetDefaultObject<UGameplayEffect>(), 1.f, ASC->MakeEffectContext());
 		}
-		return RemoveItem(ItemInstanceId, 1); // Entry는 이후 사용 금지
+		if (!RemoveItem(ItemInstanceId, 1)) // Entry는 이후 사용 금지
+			return false;
+
+		if (const ULB_DA_ConsumableInfo* Consumable = Cast<ULB_DA_ConsumableInfo>(Info))
+		{
+			if (Consumable->UseSound.IsValid())
+				Client_PlayUISound(Consumable->UseSound);
+		}
+		return true;
 	}
 	return false;
 }

@@ -36,6 +36,10 @@ public:
 		SLATE_ATTRIBUTE(bool, Selected)
 		SLATE_EVENT(FLB_OnSlotDropped, OnSlotDropped)
 		SLATE_EVENT(FLB_OnQuickSlotClear, OnClearRequested)
+		/** 사운드용: 마우스 올림 / 좌클릭(아이템 있을 때) / 드래그 시작 */
+		SLATE_EVENT(FSimpleDelegate, OnHovered)
+		SLATE_EVENT(FSimpleDelegate, OnClicked)
+		SLATE_EVENT(FSimpleDelegate, OnDragStarted)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -56,6 +60,7 @@ public:
 	int32 GetSlotIndex() const { return SlotIndex; }
 	FName GetGroup() const { return Group; }
 
+	virtual void OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnDragDetected(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual void OnDragEnter(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override;
@@ -80,4 +85,7 @@ private:
 
 	FLB_OnSlotDropped OnSlotDropped;
 	FLB_OnQuickSlotClear OnClearRequested;
+	FSimpleDelegate OnHovered;
+	FSimpleDelegate OnClicked;
+	FSimpleDelegate OnDragStarted;
 };

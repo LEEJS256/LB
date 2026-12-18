@@ -69,12 +69,6 @@ public:
 	// 서버 전용, 1회만 실행 (GasComponent가 호출)
 	void InitializePlayerDA();
 
-	// 상태 태그 교체 (GE 방식, 서버 전용)
-
-	void AddStateTag(FGameplayTag Tag);
-	void RemoveStateTag(FGameplayTag Tag);
-	
-	
 	void GrantDefaultGA(const ULB_PlayerDataAsset* Data);
 	void ApplyDefaultAttributes(const ULB_PlayerDataAsset* Data);
 

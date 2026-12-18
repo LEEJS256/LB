@@ -20,6 +20,9 @@ void SLB_QuickSlot::Construct(const FArguments& InArgs)
 	HotkeyTextValue = InArgs._HotkeyText;
 	OnSlotDropped = InArgs._OnSlotDropped;
 	OnClearRequested = InArgs._OnClearRequested;
+	OnHovered = InArgs._OnHovered;
+	OnClicked = InArgs._OnClicked;
+	OnDragStarted = InArgs._OnDragStarted;
 	HotkeyStyle = InArgs._HotkeyStyle;
 	CountStyle = InArgs._CountStyle;
 
@@ -139,6 +142,12 @@ void SLB_QuickSlot::SetCountStyle(const FLB_QuickSlotTextStyle& InStyle)
 	}
 }
 
+void SLB_QuickSlot::OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
+{
+	SLB_SquareBox::OnMouseEnter(MyGeometry, MouseEvent);
+	OnHovered.ExecuteIfBound();
+}
+
 FReply SLB_QuickSlot::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
 	if (MouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
@@ -149,6 +158,7 @@ FReply SLB_QuickSlot::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
  
 	if (MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && HasItem())
 	{
+		OnClicked.ExecuteIfBound();
 		return FReply::Handled().DetectDrag(SharedThis(this), EKeys::LeftMouseButton);
 	}
 	return FReply::Unhandled();
@@ -160,6 +170,7 @@ FReply SLB_QuickSlot::OnDragDetected(const FGeometry& MyGeometry, const FPointer
 	{
 		return FReply::Unhandled();
 	}
+	OnDragStarted.ExecuteIfBound();
 	return FReply::Handled().BeginDragDrop(FLB_SlotDragDropOp::Create(Group, SlotIndex, &OwnedBrush));
 }
 

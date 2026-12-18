@@ -2,9 +2,11 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "GameFramework/Character.h"
 #include "GameplayEffect.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "LB.h"
+#include "Subsystem/LB_HitStopSubsystem.h"
 #include "Utility/LB_DamageType.h"
 #include "Utility/LB_NativeGameplayTag.h"
 #include "Utility/LB_TeamTagUtility.h"
@@ -13,7 +15,8 @@ namespace
 {
 	void ApplyEffect(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* TargetASC,
 	                 TSubclassOf<UGameplayEffect> EffectClass, float EffectLevel, const FHitResult& HitResult,
-	                 AActor* EffectCauser, bool bSetMultiplier, float Multiplier)
+	                 AActor* EffectCauser, bool bSetMultiplier, float Multiplier,
+	                 ELB_HitReactType HitReactType = ELB_HitReactType::Light)
 	{
 		FGameplayEffectContextHandle Context = SourceASC->MakeEffectContext();
 		if (EffectCauser)
@@ -29,9 +32,58 @@ namespace
 		if (bSetMultiplier)
 		{
 			Spec.Data->SetSetByCallerMagnitude(TAG_Data_DamageMultiplier, Multiplier);
+			// 피격 세기. AttributeSet이 피해 처리 후 읽어서 Event.Hit.Light / Heavy를 보낸다
+			Spec.Data->SetSetByCallerMagnitude(TAG_Data_HitReact, static_cast<float>(HitReactType));
 		}
 
 		SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
+	}
+
+	/**
+	 * 히트스톱. 서버는 여기서 바로 적용하고(몽타주 노티파이/루트모션 타이밍을 클라와 맞추기 위해),
+	 * 클라이언트들은 GameplayCue.HitStop(ULB_GCN_HitStop)을 받아서 각자 적용한다.
+	 * 근접은 EffectCauser가 공격자 캐릭터라 같이 멈추고, 투사체는 EffectCauser가 투사체라 맞은 쪽만 멈춘다.
+	 */
+	void TriggerHitStop(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* TargetASC, AActor* EffectCauser,
+	                    float Duration)
+	{
+		if (Duration <= 0.f)
+			return;
+
+		AActor* Victim = TargetASC->GetAvatarActor();
+		ACharacter* AttackerCharacter = Cast<ACharacter>(EffectCauser);
+
+		if (ULB_HitStopSubsystem* HitStop = ULB_HitStopSubsystem::Get(Victim))
+		{
+			HitStop->ApplyHitStop(Victim, Duration);
+			HitStop->ApplyHitStop(AttackerCharacter, Duration);
+		}
+
+		FGameplayCueParameters CueParams;
+		CueParams.RawMagnitude = Duration;
+		CueParams.Instigator = SourceASC->GetOwnerActor();
+		CueParams.EffectCauser = EffectCauser;
+		TargetASC->ExecuteGameplayCue(TAG_GameplayCue_HitStop, CueParams);
+	}
+
+	/**
+	 * 타격음. 서버가 피격 대상 ASC에서 GameplayCue.HitSound를 Execute → 각 클라(리슨 서버 포함)의 ULB_GCN_HitSound가 재생.
+	 * 사운드 태그는 AggregatedSourceTags에 실어 보낸다 (Cue 파라미터와 함께 복제됨)
+	 */
+	void TriggerHitSound(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* TargetASC, AActor* EffectCauser,
+	                     const FHitResult& HitResult, const FGameplayTag& SoundTag)
+	{
+		const AActor* Victim = TargetASC->GetAvatarActor();
+		if (!Victim)
+			return;
+
+		FGameplayCueParameters CueParams;
+		CueParams.Instigator = SourceASC->GetOwnerActor();
+		CueParams.EffectCauser = EffectCauser;
+		// 오버랩 판정은 ImpactPoint가 비어 있을 수 있어서 대상 위치로 대체
+		CueParams.Location = HitResult.ImpactPoint.IsNearlyZero() ? Victim->GetActorLocation() : FVector(HitResult.ImpactPoint);
+		CueParams.AggregatedSourceTags.AddTag(SoundTag.IsValid() ? SoundTag : TAG_Sound_SFX_Hit);
+		TargetASC->ExecuteGameplayCue(TAG_GameplayCue_HitSound, CueParams);
 	}
 }
 
@@ -81,9 +133,13 @@ bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor*
 	if (!CanApplyDamage(SourceASC, TargetASC, LogContext))
 		return false;
 
+	// 무적(대쉬 등)이면 AttributeSet이 피해를 무시하므로 히트스톱도 걸지 않는다. 적용 전에 확인
+	const bool bTargetInvincible = TargetASC->HasMatchingGameplayTag(TAG_State_Invincible);
+
 	// 피해량은 GE의 ULB_ExecCalc_Damage가 계산. 여기서는 배율만 넘긴다
 	const float Multiplier = HitDamage.DamageMultiplier * ExtraMultiplier;
-	ApplyEffect(SourceASC, TargetASC, EffectClass, EffectLevel, HitResult, EffectCauser, true, Multiplier);
+	ApplyEffect(SourceASC, TargetASC, EffectClass, EffectLevel, HitResult, EffectCauser, true, Multiplier,
+	            HitDamage.HitReactType);
 
 	// 추가 GE (경직, 넉백, 디버프 등)
 	for (const TSubclassOf<UGameplayEffect>& ExtraEffect : HitDamage.AdditionalEffects)
@@ -92,6 +148,12 @@ bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor*
 			continue;
 
 		ApplyEffect(SourceASC, TargetASC, ExtraEffect, EffectLevel, HitResult, EffectCauser, false, 1.f);
+	}
+
+	if (!bTargetInvincible)
+	{
+		TriggerHitStop(SourceASC, TargetASC, EffectCauser, HitDamage.HitStopDuration);
+		TriggerHitSound(SourceASC, TargetASC, EffectCauser, HitResult, HitDamage.HitSoundTag);
 	}
 
 	return true;

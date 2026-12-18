@@ -95,7 +95,6 @@ void ALB_PlayerState::InitializePlayerDA()
 	GrantDefaultGA(PlayerDA);
 	ApplyDefaultAttributes(PlayerDA);
 	GrantDefaultItems(PlayerDA);
-	AddStateTag(TAG_State_Idle);
 
 	if (SkillComponent)
 	{
@@ -103,18 +102,6 @@ void ALB_PlayerState::InitializePlayerDA()
 	}
 }
 
-
-void ALB_PlayerState::AddStateTag(FGameplayTag Tag)
-{
-	if (HasAuthority() && AbilitySystemComponent && Tag.IsValid())
-		AbilitySystemComponent->AddLooseGameplayTag(Tag);
-}
-
-void ALB_PlayerState::RemoveStateTag(FGameplayTag Tag)
-{
-	if (HasAuthority() && AbilitySystemComponent && Tag.IsValid())
-		AbilitySystemComponent->RemoveLooseGameplayTag(Tag);
-}
 
 void ALB_PlayerState::GrantDefaultGA(const ULB_PlayerDataAsset* Data)
 {
