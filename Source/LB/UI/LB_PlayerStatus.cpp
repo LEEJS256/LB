@@ -7,6 +7,10 @@
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UI/SlateWidget/LB_NeonProgressBar.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "Subsystem/LB_SoundSubsystem.h"
+#include "Utility/LB_NativeGameplayTag.h"
 
 void ULB_PlayerStatus::SetPlayerName(const FText& InName)
 {
@@ -72,6 +76,7 @@ void ULB_PlayerStatus::BindToASC(UAbilitySystemComponent* InASC)
 
 	BoundASC = InASC;
 	BoundSet = Set;
+	BindTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 
 	HealthHandle = InASC->GetGameplayAttributeValueChangeDelegate(ULB_AttributeSet::GetHealthAttribute()).AddUObject(
 		this, &ThisClass::OnHealthChanged);
@@ -123,6 +128,27 @@ void ULB_PlayerStatus::NativeDestruct()
 {
 	UnbindFromASC();
 	Super::NativeDestruct();
+}
+
+void ULB_PlayerStatus::OnLevelChanged(const FOnAttributeChangeData& Data)
+{
+	RefreshLevel();
+
+	if (Data.NewValue <= Data.OldValue)
+		return;
+
+	const UWorld* World = GetWorld();
+	if (!World || World->GetTimeSeconds() - BindTime < LevelUpSoundIgnoreTime)
+		return;
+
+	// P2(다른 플레이어) 칸의 레벨업은 소리 안 냄: 내 PlayerState의 ASC일 때만
+	const UAbilitySystemComponent* ASC = BoundASC.Get();
+	const APlayerController* PC = GetOwningPlayer();
+	if (!ASC || !PC || ASC->GetOwnerActor() != PC->PlayerState)
+		return;
+
+	if (ULB_SoundSubsystem* Sound = ULB_SoundSubsystem::Get(this))
+		Sound->PlayUISound(TAG_Sound_UI_LevelUp);
 }
 
 void ULB_PlayerStatus::RefreshExp()

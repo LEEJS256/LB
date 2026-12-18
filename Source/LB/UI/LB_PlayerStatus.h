@@ -84,7 +84,7 @@ protected:
 	void OnStaminaChanged(const FOnAttributeChangeData& Data) { RefreshStamina(); }
 
 	void OnExpChanged(const FOnAttributeChangeData& Data) { RefreshExp(); }
-	void OnLevelChanged(const FOnAttributeChangeData& Data) { RefreshLevel(); }
+	void OnLevelChanged(const FOnAttributeChangeData& Data);
 
 	void RefreshExp();
 	void RefreshLevel();
@@ -97,6 +97,12 @@ protected:
 	TWeakObjectPtr<const ULB_AttributeSet> BoundSet;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> ExpRingMID;
+
+	/** BindToASC 직후 이 시간(초) 동안은 레벨 변화에 소리를 내지 않음 (접속 시 레벨 복제값 도착 무시) */
+	UPROPERTY(EditAnywhere, Category = "Status|Sound")
+	float LevelUpSoundIgnoreTime = 1.f;
+
+	float BindTime = 0.f;
 
 	FDelegateHandle HealthHandle, ExpHandle, MaxExpHandle, LevelHandle, MaxHealthHandle, StaminaHandle,
 	                MaxStaminaHandle;
