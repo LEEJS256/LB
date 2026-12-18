@@ -16,7 +16,6 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_CameraShake_Hit, "CameraShake.Hit");
 UE_DEFINE_GAMEPLAY_TAG(TAG_CameraShake_HeavyHit, "CameraShake.HeavyHit");
 UE_DEFINE_GAMEPLAY_TAG(TAG_CameraShake_Skill, "CameraShake.Skill");
 #pragma endregion
-UE_DEFINE_GAMEPLAY_TAG(TAG_GameplayCue_Dash, "GameplayCue.Dash");
 
 #pragma region Sound
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Sound, "Sound", "사운드 (SoundData DT 행 이름)");
@@ -142,18 +141,13 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_ATKType_Crit, "ATKType.Crit");
 #pragma region SetByCaller
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_Damage, "Data.Damage");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_DamageMultiplier, "Data.DamageMultiplier");
-
-// 스킬 쿨타임
-UE_DEFINE_GAMEPLAY_TAG(TAG_Cooldown_Skill, "Cooldown.Skill");
-UE_DEFINE_GAMEPLAY_TAG(TAG_Data_DamageMultiplier, "Data.DamageMultiplier");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Data_HitReact, "Data.HitReact", "피격 세기 (0 없음 / 1 약 / 2 강)");
 #pragma endregion
 
 #pragma region Cooldown
-// 스킬 쿨타임
+// 스킬 쿨타임 부모 태그
 UE_DEFINE_GAMEPLAY_TAG(TAG_Cooldown_Skill, "Cooldown.Skill");
 #pragma endregion
-
 
 #pragma region Input
 UE_DEFINE_GAMEPLAY_TAG(TAG_Input, "Input");
