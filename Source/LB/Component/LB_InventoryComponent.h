@@ -117,6 +117,10 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Inventory")
 	void Server_DropItem(FGuid ItemInstanceId, int32 Count);
 
+	/** 서버 처리 결과 소리를 이 인벤토리 주인 화면에서만 재생 (소비템 사용 등) */
+	UFUNCTION(Client, Unreliable)
+	void Client_PlayUISound(FGameplayTag SoundTag);
+
 	// ==========================================
 	// 5. 장비 조작 (서버 전용)
 	// ==========================================
