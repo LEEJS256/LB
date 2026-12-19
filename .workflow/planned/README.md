@@ -1,5 +1,11 @@
 # 근접 몬스터 프로토타입 예정 작업
 
+## Stage01 첫 근접 몬스터
+
+WP-N4L7의 공용 AnimBP·사망·드롭과 WP-S4C8의 근접 AI를 활용해 [WP-H7Z2](../changes/WP-H7Z2/execution-guide.md)에서 HalfEatenZombie 전용 에셋을 제작한다. 몬스터 배치는 모든 몬스터 구현이 끝난 뒤 결정한다.
+
+## 기존 프로토타입 기록
+
 별도 월드 기능 대기열: [항아리 파괴·Loot 및 던전 방 전환](world-prototype.md).
 아래 내용은 기존 몬스터 계획의 작성 당시 기록이며 새 월드 WP의 실행 순서는 별도 문서를 따른다.
 
