@@ -5,11 +5,40 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Character/Monster/LB_MeleeMonster.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Controller/LB_MonsterAIController.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "StateTreeExecutionContext.h"
 #include "Utility/LB_NativeGameplayTag.h"
+
+namespace
+{
+	float ResolveMeleeTimeout(const ALB_MeleeMonster& Monster, const UAbilitySystemComponent& ASC,
+		const FGameplayAbilitySpec& Spec, float FallbackSeconds)
+	{
+		const UAnimMontage* Montage = ASC.GetCurrentMontage();
+		const UAnimInstance* Anim = Monster.GetMesh() ? Monster.GetMesh()->GetAnimInstance() : nullptr;
+		if (!Montage || !Anim || !ASC.GetAnimatingAbility() || ASC.GetAnimatingAbility() != Spec.GetPrimaryInstance())
+		{
+			return FallbackSeconds;
+		}
+
+		// 단발 공격 전체 길이를 기준으로 한다. 실제 Blend Out이나 취소는 기존 종료 이벤트로 즉시 처리한다.
+		const float Rate = Anim->Montage_GetEffectivePlayRate(Montage);
+		const float Length = Montage->GetPlayLength();
+		if (!FMath::IsFinite(Rate) || Rate <= 0.f || !FMath::IsFinite(Length) || Length <= 0.f)
+		{
+			return FallbackSeconds;
+		}
+
+		constexpr float SafetyMarginSeconds = 0.5f;
+		const float Timeout = Length / Rate + SafetyMarginSeconds;
+		return FMath::IsFinite(Timeout) ? Timeout : FallbackSeconds;
+	}
+}
 
 FLB_STT_ActivateAbilityAndWait::FLB_STT_ActivateAbilityAndWait()
 {
@@ -94,6 +123,8 @@ EStateTreeRunStatus FLB_STT_ActivateAbilityAndWait::EnterState(FStateTreeExecuti
 		return EStateTreeRunStatus::Failed;
 	}
 
+	// 요청 성공 후 실제 재생 배속(RateScale 포함)을 한 번만 읽고 StateTree 바인딩 값은 유지한다.
+	InstanceData.ExecutionTimeoutSeconds = ResolveMeleeTimeout(*Monster, *ASC, *Spec, InstanceData.TimeoutSeconds);
 	InstanceData.bOwnsExecution = true;
 	return EStateTreeRunStatus::Running;
 }
@@ -126,7 +157,7 @@ EStateTreeRunStatus FLB_STT_ActivateAbilityAndWait::Tick(FStateTreeExecutionCont
 	}
 
 	InstanceData.ElapsedTime += DeltaTime;
-	if (InstanceData.ElapsedTime >= InstanceData.TimeoutSeconds)
+	if (InstanceData.ElapsedTime >= InstanceData.ExecutionTimeoutSeconds)
 	{
 		CancelOwnExecution(InstanceData);
 		return EStateTreeRunStatus::Failed;
@@ -196,6 +227,7 @@ void FLB_STT_ActivateAbilityAndWait::Cleanup(FInstanceDataType& InstanceData)
 	InstanceData.SpecHandle = FGameplayAbilitySpecHandle();
 	InstanceData.AttackTarget.Reset();
 	InstanceData.ElapsedTime = 0.f;
+	InstanceData.ExecutionTimeoutSeconds = 0.f;
 }
 
 EStateTreeRunStatus FLB_STT_ActivateAbilityAndWait::ConsumeEndedResult(FInstanceDataType& InstanceData)
