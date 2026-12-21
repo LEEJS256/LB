@@ -12,6 +12,8 @@ class UAbilitySystemComponent;
 class ULB_AttributeSet;
 class ULB_MonsterDataAsset;
 class UWidgetComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class ALB_MonsterBase;
 
 // 서버에서 몬스터 Health가 처음 0 이하가 되었을 때 한 번 발행되는 사망 완료 신호
@@ -59,6 +61,25 @@ protected:
 	// 다중 드롭 분산 방향(월드). 횡스크롤 진행축 기준, 무효하면 Y축 사용
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|Drop")
 	FVector DeathDropSpreadAxis = FVector(0.f, 1.f, 0.f);
+
+#pragma region Death_Dissolve
+	// 사망 디졸브 (ZS 프로젝트 방식 이식). 표시 전용이라 Dedicated Server에서는 실행하지 않는다
+	// 디졸브 머티리얼 (ZS: MI_Dissolve_02). ZS와 동일하게 사망 시 모든 슬롯을 이 머티리얼의 MID로 교체한다
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Death|Dissolve")
+	TObjectPtr<UMaterialInterface> DissolveMaterial;
+
+	// 0(그대로) → 1(완전히 사라짐)으로 올릴 스칼라 파라미터 이름
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Death|Dissolve")
+	FName DissolveParamName = TEXT("DissolveAmount");
+
+	// State.Death 이후 디졸브 시작까지 대기(초). 사망 몽타주가 보이도록 여유를 둔다
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Death|Dissolve", meta = (ClampMin = "0.0", UIMin = "0.0"))
+	float DissolveStartDelay = 1.f;
+
+	// 디졸브 진행 시간(초). ZS 기본값 2초
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Death|Dissolve", meta = (ClampMin = "0.01", UIMin = "0.01"))
+	float DissolveDuration = 2.f;
+#pragma endregion
 
 #pragma region Monster_UI
 	UPROPERTY(VisibleAnywhere, Category = "UI")
@@ -111,6 +132,22 @@ private:
 	void BindDeathTagEvent();
 	void UnbindDeathTagEvent();
 	void OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+	// 모든 비Dedicated World: 디졸브 예약 (멱등)
+	void StartDeathDissolveLocal();
+	// 메시 슬롯별 MID 생성 후 진행 타이머 시작
+	void BeginDeathDissolve();
+	// 타이머 콜백: 파라미터 갱신, 끝나면 메시 숨김 (Actor 제거는 서버 LifeSpan이 담당)
+	void UpdateDeathDissolve();
+	void ClearDeathDissolveTimers();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> DissolveMIDs;
+
+	FTimerHandle DissolveDelayTimer;
+	FTimerHandle DissolveUpdateTimer;
+	float DissolveStartTime = 0.f;
+	bool bDissolveScheduled = false;
 
 	FLBOnMonsterDefeated OnMonsterDefeated;
 	FDelegateHandle DeathTagHandle;

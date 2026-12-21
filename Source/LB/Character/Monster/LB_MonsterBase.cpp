@@ -16,6 +16,9 @@
 #include "Data/Loot/LB_LootTableDataAsset.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Object/Item/LB_DropItem.h"
@@ -71,12 +74,14 @@ void ALB_MonsterBase::BeginPlay()
 	if (IsDead())
 	{
 		ApplyDeathCollisionLocal();
+		StartDeathDissolveLocal();
 	}
 }
 
 void ALB_MonsterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindDeathTagEvent();
+	ClearDeathDissolveTimers();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -106,15 +111,126 @@ void ALB_MonsterBase::OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount)
 	if (NewCount > 0)
 	{
 		ApplyDeathCollisionLocal();
+		StartDeathDissolveLocal();
 	}
 }
 
 float ALB_MonsterBase::GetResolvedDeathLifetime() const
 {
 	constexpr float DefaultDeathLifetimeSeconds = 3.f;
-	return (FMath::IsFinite(DeathLifetimeSeconds) && DeathLifetimeSeconds > 0.f)
-		       ? DeathLifetimeSeconds
-		       : DefaultDeathLifetimeSeconds;
+	const float BaseLifetime = (FMath::IsFinite(DeathLifetimeSeconds) && DeathLifetimeSeconds > 0.f)
+		                           ? DeathLifetimeSeconds
+		                           : DefaultDeathLifetimeSeconds;
+
+	// 디졸브가 끝나기 전에 서버가 Actor를 지우지 않도록 디졸브 시간 + 복제 여유만큼 보장
+	constexpr float DissolveReplicationMargin = 0.3f;
+	const float DissolveTotal = FMath::Max(DissolveStartDelay, 0.f) + FMath::Max(DissolveDuration, 0.01f) + DissolveReplicationMargin;
+	return FMath::Max(BaseLifetime, DissolveTotal);
+}
+
+void ALB_MonsterBase::StartDeathDissolveLocal()
+{
+	// 표시 전용. 서버 전용 World에서는 메시를 그리지 않으므로 생략
+	if (bDissolveScheduled || IsNetMode(NM_DedicatedServer))
+	{
+		return;
+	}
+	bDissolveScheduled = true;
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (DissolveStartDelay > 0.f)
+	{
+		World->GetTimerManager().SetTimer(DissolveDelayTimer, this, &ThisClass::BeginDeathDissolve, DissolveStartDelay, false);
+	}
+	else
+	{
+		BeginDeathDissolve();
+	}
+}
+
+void ALB_MonsterBase::BeginDeathDissolve()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	UWorld* World = GetWorld();
+	if (!MeshComp || !World)
+	{
+		return;
+	}
+
+	// ZS ApplyDissolveMI와 동일: 모든 슬롯을 DissolveMaterial MID로 교체
+	DissolveMIDs.Reset();
+	if (!DissolveMaterial)
+	{
+		UE_LOG(LogLB, Error, TEXT("[%s] DissolveMaterial NULL"), *GetName());
+		return;
+	}
+
+	for (int32 Index = 0; Index < MeshComp->GetNumMaterials(); Index++)
+	{
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(DissolveMaterial, this))
+		{
+			MeshComp->SetMaterial(Index, MID);
+			DissolveMIDs.Add(MID);
+		}
+	}
+
+	if (DissolveMIDs.Num() == 0)
+	{
+		UE_LOG(LogLB, Warning, TEXT("[%s] 디졸브 대상 슬롯 없음"), *GetName());
+		return;
+	}
+
+	for (UMaterialInstanceDynamic* MID : DissolveMIDs)
+	{
+		MID->SetScalarParameterValue(DissolveParamName, 0.f);
+	}
+
+	DissolveStartTime = World->GetTimeSeconds();
+	World->GetTimerManager().SetTimer(DissolveUpdateTimer, this, &ThisClass::UpdateDeathDissolve, 1.f / 60.f, true);
+}
+
+void ALB_MonsterBase::UpdateDeathDissolve()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const float Duration = FMath::Max(DissolveDuration, 0.01f);
+	const float Alpha = FMath::Clamp((World->GetTimeSeconds() - DissolveStartTime) / Duration, 0.f, 1.f);
+
+	for (UMaterialInstanceDynamic* MID : DissolveMIDs)
+	{
+		if (MID)
+		{
+			MID->SetScalarParameterValue(DissolveParamName, Alpha);
+		}
+	}
+
+	if (Alpha >= 1.f)
+	{
+		World->GetTimerManager().ClearTimer(DissolveUpdateTimer);
+		// 다 녹으면 메시(부착된 무기 포함) 숨김. Actor 제거는 서버 SetLifeSpan이 처리
+		if (USkeletalMeshComponent* MeshComp = GetMesh())
+		{
+			MeshComp->SetVisibility(false, true);
+		}
+	}
+}
+
+void ALB_MonsterBase::ClearDeathDissolveTimers()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(DissolveDelayTimer);
+		World->GetTimerManager().ClearTimer(DissolveUpdateTimer);
+	}
 }
 
 void ALB_MonsterBase::ApplyDeathCollisionLocal()
