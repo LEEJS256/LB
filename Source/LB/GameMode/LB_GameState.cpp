@@ -8,6 +8,12 @@
 #include "Controller/LB_PlayerController.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+#include "Component/LB_EmergencyComponent.h"
+
+ALB_GameState::ALB_GameState()
+{
+	EmergencyComponent = CreateDefaultSubobject<ULB_EmergencyComponent>(TEXT("EmergencyComponent"));
+}
 
 void ALB_GameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
