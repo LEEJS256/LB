@@ -15,6 +15,7 @@ class UAbilitySystemComponent;
 class ULB_InventoryComponent;
 class ULB_QuickSlotComponent;
 class ULB_SkillComponent;
+class ULB_ReviveComponent;
 class UAttributeSet;
 class ULB_AttributeSet;
 class ULB_PlayerDataAsset;
@@ -60,6 +61,13 @@ public:
 
 	UPROPERTY(VisibleAnywhere, Category = "LB|Component")
 	TObjectPtr<ULB_SkillComponent> SkillComponent;
+
+	// 쓰러졌을 때 부활 게이지 (연타)
+	UFUNCTION(BlueprintCallable, Category = "LB|Component")
+	ULB_ReviveComponent* Get_ReviveComponent() const { return ReviveComponent; }
+
+	UPROPERTY(VisibleAnywhere, Category = "LB|Component")
+	TObjectPtr<ULB_ReviveComponent> ReviveComponent;
 #pragma  endregion 
 	
 #pragma region GAS

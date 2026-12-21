@@ -4,6 +4,7 @@
 #include "Component/LB_InventoryComponent.h"
 #include "Component/LB_QuickSlotComponent.h"
 #include "Component/LB_SkillComponent.h"
+#include "Component/LB_ReviveComponent.h"
 #include "Data/LB_PlayerDataAsset.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Utility/LB_NativeGameplayTag.h"
@@ -22,6 +23,9 @@ ALB_PlayerState::ALB_PlayerState()
 
 	SkillComponent = CreateDefaultSubobject<ULB_SkillComponent>(TEXT("SkillComponent"));
 	SkillComponent->SetIsReplicated(true);
+
+	ReviveComponent = CreateDefaultSubobject<ULB_ReviveComponent>(TEXT("ReviveComponent"));
+	ReviveComponent->SetIsReplicated(true);
 
 	// 같은 액터의 서브오브젝트라 ASC에 자동 등록됨
 	AttributeSet = CreateDefaultSubobject<ULB_AttributeSet>(TEXT("AttributeSet"));
