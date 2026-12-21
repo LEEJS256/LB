@@ -177,6 +177,8 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_BuildTower, "Ability.BuildTower");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_Tower_ATK, "Ability.Tower.ATK");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_InterAction, "Ability.InterAction");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_Monster_Attack_Melee, "Ability.Monster.Attack.Melee");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Revive, "Ability.Revive", "부활 (쓰러진 본인)");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_ReviveAssist, "Ability.ReviveAssist", "쓰러진 아군 부활 돕기");
 #pragma endregion
 
 #pragma region State
@@ -187,6 +189,7 @@ UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Action_Attacking, "State.Action.Attacki
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Action_Skill, "State.Action.Skill", "스킬 사용 중");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Action_Dodge, "State.Action.Dodge", "대쉬 중");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Action_Sprint, "State.Action.Sprint", "스프린트 중");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Action_Revive, "State.Action.Revive", "쓰러진 아군 부활 돕는 중");
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_State_Block, "State.Block");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Block_Move, "State.Block.Move", "이동 입력 차단");
@@ -209,6 +212,7 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_State_Run, "State.Run");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event, "Event");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event_Start, "Event.Start");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Event_Death,   "Event.Death");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Event_Revive, "Event.Revive", "부활 게이지 완료 → 부활 GA");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Event_Hit, "Event.Hit", "피격 (살아있는 대상이 피해를 받음)");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Event_Hit_Light, "Event.Hit.Light", "약피격");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Event_Hit_Heavy, "Event.Hit.Heavy", "강피격 (날아감)");

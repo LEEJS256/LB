@@ -190,6 +190,8 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_BuildTower);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Tower_ATK);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_InterAction);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Monster_Attack_Melee);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Revive);		// 부활 (ULB_GA_Revive, 쓰러진 본인)
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_ReviveAssist);	// 부활 돕기 (ULB_GA_ReviveAssist, 살아있는 아군)
 #pragma endregion
 
 #pragma region State
@@ -203,6 +205,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Action_Attacking);	// 평타 (Z/X)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Action_Skill);		// 스킬
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Action_Dodge);		// 대쉬
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Action_Sprint);	// 스프린트
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Action_Revive);	// 쓰러진 아군 부활 돕는 중
 
 // [입력 차단] GA가 아닌 동작(이동/점프/회전)을 코드에서 체크할 때 사용
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Block);
@@ -226,6 +229,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Run);					// → State.Action.Sprint
 #pragma region Event
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Death);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Revive);	// 부활 게이지 완료 → ULB_GA_Revive (ULB_ReviveComponent가 서버에서 보냄)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Hit);		// 살아있는 대상이 피해를 받음 → ULB_GA_HitReact (AttributeSet이 보냄)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Hit_Light);	// 약피격 (Hit_01~03)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Event_Hit_Heavy);	// 강피격, 날아감 (KnockBack)
