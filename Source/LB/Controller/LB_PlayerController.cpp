@@ -21,6 +21,7 @@
 #include "Component/LB_QuickSlotComponent.h"
 #include "Engine/World.h"
 #include "UI/LB_ChatPanel.h"
+#include "Component/LB_ReviveComponent.h"
 
 
 ALB_PlayerController::ALB_PlayerController()
@@ -143,6 +144,12 @@ void ALB_PlayerController::SetupInputComponent()
 		{
 			EnhancedInputComponent->BindAction(CameraLookAction, ETriggerEvent::Triggered, this,
 			                                   &ALB_PlayerController::OnCameraLook);
+		}
+		if (ReviveAction)
+		{
+			// 연타라서 Triggered가 아닌 Started (누를 때마다 1회)
+			EnhancedInputComponent->BindAction(ReviveAction, ETriggerEvent::Started, this,
+			                                   &ALB_PlayerController::OnRevivePressed);
 		}
 
 	
@@ -695,6 +702,24 @@ void ALB_PlayerController::OnCameraLook(const FInputActionValue& Value)
 		return;
 
 	CameraSubsystem->AddOrbitInput(Value.Get<FVector2D>());
+}
+
+void ALB_PlayerController::OnRevivePressed(const FInputActionValue& Value)
+{
+	// 쓰러진 본인 연타 / 아군 돕기 시작 / 돕기 연타 판단은 ReviveComponent가 한다
+	// (사망 시 ALB_CharacterBase::DisableInput은 Pawn 입력만 끄므로 컨트롤러 바인딩인 이 키는 계속 들어온다)
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	if (HUDWidget && HUDWidget->IsChatInputOpen())
+		return;
+
+	ULB_ReviveComponent* Revive = ULB_ReviveComponent::FindForPlayerState(PS);
+	if (!Revive)
+		return;
+
+	Revive->HandleReviveInput();
 }
 
 void ALB_PlayerController::OnSkillSlot(int32 Index)

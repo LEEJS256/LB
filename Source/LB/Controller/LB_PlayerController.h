@@ -136,6 +136,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
 	TObjectPtr<UInputAction> CameraLookAction;
 
+	// 부활 연타 - (예: F) 쓰러졌을 때 내 게이지 / 쓰러진 아군 곁에서 돕기 (Digital, Started마다 1회)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> ReviveAction;
+
 #pragma endregion
 
 private:
@@ -176,6 +180,7 @@ private:
 	void OnCameraOrbitStarted(const FInputActionValue& Value);
 	void OnCameraOrbitCompleted(const FInputActionValue& Value);
 	void OnCameraLook(const FInputActionValue& Value);
+	void OnRevivePressed(const FInputActionValue& Value);
 
 	void OnSkillSlot(int32 Index);
 	void OnItemSlot(int32 Index);
