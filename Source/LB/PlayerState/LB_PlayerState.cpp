@@ -5,7 +5,10 @@
 #include "Component/LB_QuickSlotComponent.h"
 #include "Component/LB_SkillComponent.h"
 #include "Component/LB_ReviveComponent.h"
+#include "Data/LB_DA_ClassInfo.h"
 #include "Data/LB_PlayerDataAsset.h"
+#include "GameFramework/PlayerController.h"
+#include "Subsystem/LB_SaveSubsystem.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
@@ -90,7 +93,7 @@ void ALB_PlayerState::InitializePlayerDA()
 	if (!HasAuthority() || bStartupApplied || !AbilitySystemComponent)
 		return;
 
-	const ULB_PlayerDataAsset* PlayerDA = CharacterData.LoadSynchronous();
+	const ULB_PlayerDataAsset* PlayerDA = ResolvePlayerData();
 	if (!PlayerDA)
 		return;
 
@@ -98,12 +101,68 @@ void ALB_PlayerState::InitializePlayerDA()
 
 	GrantDefaultGA(PlayerDA);
 	ApplyDefaultAttributes(PlayerDA);
+	// TODO(저장 확장): 인벤토리를 저장하게 되면 "시작 아이템 지급 완료" 표시를 보고 한 번만 지급
 	GrantDefaultItems(PlayerDA);
 
 	if (SkillComponent)
 	{
 		SkillComponent->InitAvailableSkills(PlayerDA->AvailableSkills);
 	}
+
+	// DA의 기본 이름(Player_Name) 위에 세이브 캐릭터 이름을 덮는다
+	ApplySavedCharacterInfo();
+}
+
+bool ALB_PlayerState::CanUseLocalSave() const
+{
+	// 세이브는 각자 PC의 GameInstance에 있다.
+	// 서버에서 읽을 수 있는 건 서버 PC 주인(호스트) 것뿐이라, 참가자는 다음 단계(RPC로 전달)까지 기본값을 쓴다.
+	if (!HasAuthority())
+		return false;
+
+	const APlayerController* PC = GetPlayerController();
+	return PC && PC->IsLocalController();
+}
+
+const ULB_PlayerDataAsset* ALB_PlayerState::ResolvePlayerData() const
+{
+	if (CanUseLocalSave() && ClassRegistry)
+	{
+		const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+		if (Save && Save->HasCurrentCharacter())
+		{
+			const FGameplayTag ClassTag = Save->GetCurrentCharacter().ClassTag;
+			const ULB_DA_ClassInfo* ClassInfo = ClassRegistry->FindClassOrDefault(ClassTag);
+
+			if (const ULB_PlayerDataAsset* ClassDA = ClassInfo ? ClassInfo->PlayerData.LoadSynchronous() : nullptr)
+				return ClassDA;
+
+			UE_LOG(LogTemp, Warning, TEXT("[PS] 유형 %s의 PlayerData가 비어 있음 - CharacterData 사용"), *ClassTag.ToString());
+		}
+	}
+
+	return CharacterData.LoadSynchronous();
+}
+
+void ALB_PlayerState::ApplySavedCharacterInfo()
+{
+	if (!CanUseLocalSave())
+		return;
+
+	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+	if (!Save || !Save->HasCurrentCharacter())
+		return;
+
+	const FLB_CharacterSaveData Current = Save->GetCurrentCharacter();
+	if (Current.CharacterName.IsEmpty())
+		return;
+
+	SetPlayerName(Current.CharacterName);
+
+	if (AttributeSet)
+		AttributeSet->Set_PlayerName(FName(*Current.CharacterName));
+
+	// TODO(이어하기): 레벨/경험치/골드 등 진행값을 세이브 값으로 덮기 (4~5단계)
 }
 
 

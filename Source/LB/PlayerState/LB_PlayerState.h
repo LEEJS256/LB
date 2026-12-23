@@ -19,6 +19,7 @@ class ULB_ReviveComponent;
 class UAttributeSet;
 class ULB_AttributeSet;
 class ULB_PlayerDataAsset;
+class ULB_DA_ClassRegistry;
 class UGameplayEffect;
 /**
  * 
@@ -81,8 +82,13 @@ public:
 	void ApplyDefaultAttributes(const ULB_PlayerDataAsset* Data);
 
 	// [변경] Replicated 제거 (등록 안 된 복제 프로퍼티였음)
+	// 세이브에서 고른 캐릭터가 없을 때 쓰는 기본값 (게임 맵을 에디터에서 바로 켰을 때, 참가자)
 	UPROPERTY(EditDefaultsOnly, Category = "LB|GAS")
 	TSoftObjectPtr<ULB_PlayerDataAsset> CharacterData;
+
+	// 유형 태그 → ClassInfo → PlayerDataAsset (DA_ClassRegistry, 캐릭터 생성 화면과 같은 에셋)
+	UPROPERTY(EditDefaultsOnly, Category = "LB|GAS")
+	TObjectPtr<ULB_DA_ClassRegistry> ClassRegistry;
 
 	// 상태 태그 → 해당 태그를 부여하는 Infinite GE
 	UPROPERTY(EditDefaultsOnly, Category = "LB|GAS")
@@ -107,4 +113,13 @@ private:
 
 	// [변경] 리스폰 때 어빌리티/GE가 중복 적용되지 않게 하는 가드
 	bool bStartupApplied = false;
+
+	// 이 PlayerState가 세이브의 현재 캐릭터를 쓸 수 있는지 (서버에서 로컬로 조종하는 플레이어 = 호스트/싱글)
+	bool CanUseLocalSave() const;
+
+	// 세이브의 현재 캐릭터 유형으로 DA를 고르고, 없으면 CharacterData
+	const ULB_PlayerDataAsset* ResolvePlayerData() const;
+
+	// 세이브의 캐릭터 이름을 PlayerState / AttributeSet에 넣는다
+	void ApplySavedCharacterInfo();
 };
