@@ -12,6 +12,7 @@ class UImage;
 class UPanelWidget;
 class UTextBlock;
 class UWidgetSwitcher;
+class ULB_AppearancePageWidget;
 class ULB_Button;
 class ULB_ClassListEntryWidget;
 class ULB_ClassStatRowWidget;
@@ -26,13 +27,13 @@ UENUM(BlueprintType)
 enum class ELB_CharacterCreatePage : uint8
 {
 	Class,		// ① 유형 선택
-	Appearance,	// ② 외형 (예비)
+	Appearance,	// ② 외형 (프리뷰 + 슬라이더)
 	Name		// ③ 이름 + 중복 확인 → 생성
 };
 
 /**
  * 캐릭터 생성 화면 (WBP_CharacterCreate).
- * 흐름: ① 유형 → ② 외형(예비) → ③ 이름(중복 확인) → 생성 = 세이브 슬롯에 기록 + 현재 캐릭터로 선택.
+ * 흐름: ① 유형 → ② 외형 → ③ 이름(중복 확인) → 생성 = 세이브 슬롯에 기록 + 현재 캐릭터로 선택.
  * - 생성에 성공하면 OnCharacterCreated, 첫 페이지에서 뒤로 가면 OnCanceled.
  *   맵 이동은 이 위젯이 하지 않고 메인 메뉴가 받아서 한다.
  * - 유형 목록은 ClassRegistry(DA_ClassRegistry)에서 읽어 ClassList에 EntryWidgetClass로 채운다.
@@ -58,7 +59,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "LB|CharacterCreate")
 	ULB_DA_ClassInfo* GetSelectedClass() const { return SelectedClass; }
 
-	/** 외형 페이지(메타휴먼 붙으면)에서 고른 값을 넣는다 */
+	/** 외형 페이지를 열기 전에 시작값을 바꿀 때 쓴다 */
 	UFUNCTION(BlueprintCallable, Category = "LB|CharacterCreate")
 	void SetAppearance(const FLB_AppearanceData& InAppearance) { Appearance = InAppearance; }
 
@@ -162,7 +163,11 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<ULB_Button> Btn_ClassBack;
 
-	// ---- ② 외형 (예비) ----
+	// ---- ② 외형 ----
+	/** WBP_AppearancePage. 없으면 기본 외형으로 넘어간다 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<ULB_AppearancePageWidget> AppearancePage;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<ULB_Button> Btn_AppearanceNext;
 

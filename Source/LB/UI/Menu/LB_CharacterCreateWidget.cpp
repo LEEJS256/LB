@@ -12,6 +12,7 @@
 #include "PaperSprite.h"
 #include "Subsystem/LB_SaveSubsystem.h"
 #include "Subsystem/LB_SoundSubsystem.h"
+#include "UI/Menu/LB_AppearancePageWidget.h"
 #include "UI/Menu/LB_ClassListEntryWidget.h"
 #include "UI/Menu/LB_ClassStatRowWidget.h"
 #include "UI/SlateWidget/LB_Button.h"
@@ -123,6 +124,13 @@ void ULB_CharacterCreateWidget::OpenFlow()
 
 void ULB_CharacterCreateWidget::GoToPage(ELB_CharacterCreatePage NewPage)
 {
+	// 외형 페이지를 떠날 때 고른 값을 받아 둔다 (다음/이전/Esc 공통)
+	if (AppearancePage && AppearancePage->IsOpen())
+	{
+		Appearance = AppearancePage->GetAppearance();
+		AppearancePage->ClosePage();
+	}
+
 	if (PageSwitcher)
 		PageSwitcher->SetActiveWidgetIndex(static_cast<int32>(NewPage));
 
@@ -130,8 +138,9 @@ void ULB_CharacterCreateWidget::GoToPage(ELB_CharacterCreatePage NewPage)
 	{
 		if (Txt_Summary && SelectedClass)
 		{
-			Txt_Summary->SetText(FText::Format(LOCTEXT("Summary", "{0} · 외형 {1}"),
-				SelectedClass->DisplayName, FText::FromName(Appearance.PresetId)));
+			Txt_Summary->SetText(AppearancePage
+				? FText::Format(LOCTEXT("Summary", "{0} · {1}"), SelectedClass->DisplayName, AppearancePage->GetHairDisplayName())
+				: SelectedClass->DisplayName);
 		}
 
 		if (Input_Name)
@@ -140,6 +149,9 @@ void ULB_CharacterCreateWidget::GoToPage(ELB_CharacterCreatePage NewPage)
 	else
 	{
 		SetKeyboardFocus();
+
+		if (NewPage == ELB_CharacterCreatePage::Appearance && AppearancePage)
+			AppearancePage->OpenPage(SelectedClass, Appearance);
 	}
 
 	BP_OnPageChanged(NewPage);
@@ -347,12 +359,11 @@ void ULB_CharacterCreateWidget::HandleClassBackClicked()
 }
 
 // =====================================================================
-// ② 외형 (예비)
+// ② 외형
 // =====================================================================
 
 void ULB_CharacterCreateWidget::HandleAppearanceNextClicked()
 {
-	// TODO(메타휴먼): 외형 페이지에서 SetAppearance로 고른 값을 넣는다. 지금은 Default 프리셋 그대로
 	PlayUISound(TAG_Sound_UI_Confirm);
 	GoToPage(ELB_CharacterCreatePage::Name);
 }
