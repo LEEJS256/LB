@@ -6,11 +6,12 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
+#include "UI/SlateWidget/LB_TextBlock.h"
 
 ULB_Button::ULB_Button(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	Font = FCoreStyle::GetDefaultFontStyle("Bold", 16);
+	Font = ULB_TextBlock::MakeDefaultFont(16);
 }
 
 TSharedRef<SLB_SquareBox> ULB_Button::CreateSquareBox()
