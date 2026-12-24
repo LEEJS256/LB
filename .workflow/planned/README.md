@@ -4,6 +4,12 @@
 
 WP-N4L7의 공용 AnimBP·사망·드롭과 WP-S4C8의 근접 AI를 활용해 [WP-H7Z2](../changes/WP-H7Z2/execution-guide.md)에서 HalfEatenZombie 전용 에셋을 제작한다. 몬스터 배치는 모든 몬스터 구현이 끝난 뒤 결정한다.
 
+## 몬스터 인식과 배회
+
+[WP-H7Z2의 PR #32](https://github.com/LEEJS256/LB/pull/32) 병합 → 최신 master에서 `feature/monster-ai-awareness` 분기 → [WP-A7W3](../changes/WP-A7W3/execution-guide.md) 실행 순서다. 병합 전에는 계획만 작성한다. 기존 WP-S4C8의 추적과 WP-R8K3의 방 활성화·배치 코드를 사용한다.
+
+Farm 9마리 추적과 인식 통합 PIE를 통과한 뒤 공격 전 대치·공격 후 행동을 별도 WP로 다룬다.
+
 ## 기존 프로토타입 기록
 
 별도 월드 기능 대기열: [항아리 파괴·Loot 및 던전 방 전환](world-prototype.md).

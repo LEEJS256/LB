@@ -1,0 +1,24 @@
+id: CT-006
+title: FindTarget에서 대기·배회·발견 반응 후 추적 허용
+goal: |
+  FLB_STT_FindTarget의 기존 Context AIController와 Output TargetActor 이름을 유지한다. EnterState에서 즉시 평가하고 Running 동안 Tick 없이 0.15초 반복 타이머 하나로 static EStateTreeRunStatus UpdateSearch(FInstanceDataType& Data)를 호출한다. ChaseTarget의 약한 Context와 FinishTask 패턴을 따른다.
+  기존 전역 탐색을 제거하고 매 평가에서 먼저 RefreshAwareness()를 호출한다. Engaged와 유효 GetCombatTarget이면 Output을 맞춰 Succeeded, Alert이면 자기 배회를 중단하고 정지한 채 Running, Passive면 Output을 비우고 CanPatrol()일 때만 평상시 행동을 진행한다. 방 대기 중에는 이동을 정리하고 Running, 소유자 무효·사망은 Failed다.
+  Idle 진입마다 IdleDuration을 한 번 추첨하고 만료 시 GetWanderOrigin() 중심 WanderRadius 안의 NavMesh 도달 가능점 하나로 MoveToLocation한다. 반경 0이면 정지한다. 원점 반경과 현재 위치에서의 경로 유효성을 확인하고 부분 경로는 거부한다. 활성 요청 ID와 상태를 확인해 도착·실패·교체·5초 초과 시 Idle로 돌아간다. 한 평가에 한 번만 시도하며 다른 요청은 중단하지 않는다.
+  ExitState와 완료 전 타이머와 소유 이동만 정리한다. Controller의 전투 참여·타깃은 보존한다. 재진입 시 Idle과 Output을 초기화하고 타이머는 Pawn이나 InstanceData의 raw 참조를 캡처하지 않는다.
+done_when:
+  - 이동·대기 중에도 인식하며 Alert 중에는 Chase·Attack에 타깃이 노출되지 않는다.
+  - 배회 원점이 누적 이동하지 않고 NavMesh 실패나 0초 설정에서 즉시 재귀하지 않는다.
+  - 유효한 Engaged만 성공하며 무대상 대기가 실패 전이 루프를 만들지 않는다.
+  - 재진입·사망·Exit에서 타이머 중복과 다른 이동 취소가 없다.
+allow:
+  - Source/LB/AI/StateTree/LB_STT_FindTarget.h
+  - Source/LB/AI/StateTree/LB_STT_FindTarget.cpp
+context:
+  - Source/LB/Controller/LB_MonsterAIController.h
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+  - Source/LB/Data/LB_MonsterDataAsset.h
+  - Source/LB/AI/StateTree/LB_STT_ChaseTarget.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: Enter 즉시 성공과 타이머 성공, 배회 중 피격, 전투 재탐색 및 Exit를 검토한다.

@@ -1,0 +1,21 @@
+id: CT-003
+title: 서버의 현재 방과 배치 완료 플레이어 조회
+goal: |
+  ALB_GameMode에 public bool IsMonsterRoomActive(const ALB_MonsterBase* Monster) const 및 bool IsPlayerInMonsterRoom(const ALB_MonsterBase* Monster, const APlayerController* PC) const를 추가한다.
+  권한·유효성·동일 World를 확인한다. 던전 시작 후에는 GameState 안정 Phase, Pending 없음, 전환 잠금 해제, 활성 Runtime RoomId와 CurrentRoomId 일치, Monster의 Level과 유효한 GetCurrentRoomLevel() 일치를 모두 요구한다.
+  플레이어는 IsPartyCandidate로 호스트와 원격 모두 검사하고 던전에서는 CurrentRoomPlaced에 포함돼야 한다. const 키 비교는 기존 집합 형식에 맞춘다. 던전 미시작 테스트에서는 동일 World의 IsPartyCandidate를 허용한다.
+done_when:
+  - 전환·실패·미배치·Logout 중인 대상을 던전 후보에서 제외한다.
+  - 플레이어 Pawn과 스트리밍 Level의 직접 비교가 없다.
+  - 새 배치 집합이나 전환 절차 변경 없이 기존 서버 상태만 읽는다.
+allow:
+  - Source/LB/GameMode/LB_GameMode.h
+  - Source/LB/GameMode/LB_GameMode.cpp
+context:
+  - Source/LB/GameMode/LB_GameState.h
+  - Source/LB/Dungeon/LB_DungeonRoomRuntimeManager.h
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: 일반 입장, 늦은 합류, Timeout, Logout에서 조회 결과를 대조한다.

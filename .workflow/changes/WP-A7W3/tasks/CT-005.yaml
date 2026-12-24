@@ -1,0 +1,21 @@
+id: CT-005
+title: 실제 생존 피해에서 플레이어 공격자 전달
+goal: |
+  ULB_AttributeSet에 네이티브 멀티캐스트 OnSurvivingDamage(const FGameplayEffectContextHandle&)를 추가한다. HandleIncomingDamage에서 서버의 양수 피해로 Health가 실제 감소하고 살아남은 경우에만 사망 분기 다음, HitReactValue 분기 전에 원본 Context로 한 번 발행한다. 기존 피해·사망·피격 이벤트는 보존한다.
+  ALB_MonsterAIController::HandleSurvivingDamage(const FGameplayEffectContextHandle& Context)에서 원시전자 ASC의 Avatar Pawn 또는 원시전자 PlayerState의 현재 Pawn, 직접 Pawn을 해석하고 TryAlert(Player, ELB_AwarenessSource::Damage)를 호출한다. 투사체 자체를 타깃으로 삼지 않는다.
+  GetAttributeSet()에 기존 사망 구독과 같은 준비 시점에 한 번 연결하고 약한 발행자와 핸들로 사망·재빙의·UnPossess·EndPlay에서 정확히 해제한다.
+done_when:
+  - HitReact=0인 유효 피해도 전달하고 무적·치명타로 인한 사망·회복·초기화는 제외한다.
+  - 플레이어 외 출처와 방 밖 공격자는 참여를 시작하지 않는다.
+  - 기존 GAS 이벤트와 피해량은 유지하며 이전 Pawn의 콜백이 남지 않는다.
+allow:
+  - Source/LB/GAS/Attribute/LB_AttributeSet.h
+  - Source/LB/GAS/Attribute/LB_AttributeSet.cpp
+  - Source/LB/Controller/LB_MonsterAIController.h
+  - Source/LB/Controller/LB_MonsterAIController.cpp
+context:
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: 근접·투사체·무반응 피해와 사망 시 서버 콜백 수를 검토한다.

@@ -1,0 +1,20 @@
+id: CT-002
+title: 몬스터별 인식과 평상시 설정 정의
+goal: |
+  LB_MonsterDataAsset.h에 BlueprintType FLB_MonsterAwarenessSettings와 ULB_MonsterDataAsset::Awareness(EditDefaultsOnly, BlueprintReadOnly)를 추가한다.
+  float SightRadius=600, AllyRadius=500, WanderRadius=200(cm), FVector2D DirectDelay=(0.3,0.8), RelayDelay=(0.5,1.2), IdleDuration=(2,5)(초)를 노출한다.
+  ALB_MonsterBase::GetAwarenessSettings() const는 정규화한 FLB_MonsterAwarenessSettings 값을 반환한다. 누락 시 기본값, 음수는 0, 역전 구간은 정렬한다. 반경 0은 해당 동작 비활성, 시간 0은 즉시 처리한다.
+done_when:
+  - 기존 DA도 구조체 기본값을 사용하며 StartupGA·Speed·드롭 필드는 유지된다.
+  - 여섯 설정이 개별 편집 가능하고 런타임 읽기 시 원본을 변경하지 않는다.
+  - MonsterData가 없어도 접근자가 안전하다.
+allow:
+  - Source/LB/Data/LB_MonsterDataAsset.h
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+  - Source/LB/Character/Monster/LB_MonsterBase.cpp
+context:
+  - Source/LB/Data/LB_MonsterDataAsset.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: 기존 DA 로드와 범위 보정, 단위 및 0의 의미를 검토한다.

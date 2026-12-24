@@ -1,0 +1,20 @@
+id: CT-001
+title: 추적 요청 교체 중 이전 취소 콜백 격리
+goal: |
+  FLB_STT_ChaseTarget::UpdateChase(FInstanceDataType&)의 MoveToLocation 직전에 이전 요청 소유 표시를 해제해 동기 취소가 OnMoveFinished에 반영되지 않게 한다. 이전 도착·ID를 정리하고 새 결과별로 상태를 확정한다.
+  RequestSuccessful만 유효 ID를 소유한다. AlreadyAtGoal은 요청 없이 도착을 기록하고, 목적지 변화가 임계값 미만인데 여전히 사거리 밖이면 기존처럼 실패한다. 목적지 기록과 활성 요청 여부를 분리한다.
+  즉시 Failed와 현재 ID의 실제 실패·외부 중단은 실패로 유지한다. 타이머, 접근 측면, 축별 판정, RepathDistance 및 자기 이동만 정리하는 Cleanup을 보존한다.
+done_when:
+  - 교체 중 동기 취소와 저장 후 늦게 온 다른 ID가 새 bMoveFailed를 세우지 않는다.
+  - 현재 요청 실패를 일괄 무시하거나 다음 갱신에서 지우지 않는다.
+  - 즉시 도착이 매 주기 재요청되지 않고 Enter 재진입 시 상태가 초기화된다.
+  - Exit에서 구독을 해제한 뒤 소유한 활성 요청만 중단한다.
+allow:
+  - Source/LB/AI/StateTree/LB_STT_ChaseTarget.h
+  - Source/LB/AI/StateTree/LB_STT_ChaseTarget.cpp
+context:
+  - Source/LB/Controller/LB_MonsterAIController.h
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: 교체 취소, 실제 실패, 즉시 도착, Exit 순서를 각각 추적한다.
