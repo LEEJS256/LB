@@ -66,6 +66,14 @@ void ALB_MonsterBase::BeginPlay()
 
 	InitializeMonsterData();
 
+	// 서버는 초기 GE까지 적용한 값, 클라이언트는 현재 값과 이후 Speed 복제 알림을 사용한다.
+	if (AbilitySystemComponent && AttributeSet)
+	{
+		SpeedChangedHandle = AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(ULB_AttributeSet::GetSpeedAttribute())
+			.AddUObject(this, &ThisClass::OnSpeedChanged);
+		ApplyMovementSpeed(AttributeSet->GetSpeed());
+	}
+
 	// 표시 측 시체 충돌 해제: 구독 후 이미 복제된 사망 상태도 확인
 	BindDeathTagEvent();
 	if (IsDead())
@@ -76,8 +84,26 @@ void ALB_MonsterBase::BeginPlay()
 
 void ALB_MonsterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (AbilitySystemComponent && SpeedChangedHandle.IsValid())
+	{
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(ULB_AttributeSet::GetSpeedAttribute()).Remove(SpeedChangedHandle);
+		SpeedChangedHandle.Reset();
+	}
 	UnbindDeathTagEvent();
 	Super::EndPlay(EndPlayReason);
+}
+
+void ALB_MonsterBase::ApplyMovementSpeed(float Speed)
+{
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = FMath::IsFinite(Speed) ? FMath::Max(0.f, Speed) : 0.f;
+	}
+}
+
+void ALB_MonsterBase::OnSpeedChanged(const FOnAttributeChangeData& Data)
+{
+	ApplyMovementSpeed(Data.NewValue);
 }
 
 void ALB_MonsterBase::BindDeathTagEvent()

@@ -95,6 +95,10 @@ private:
 
 	// 모든 World(Dedicated 포함)에서 Health 변경 구독을 한 번만 연결
 	void BindHealthChanged();
+
+	void ApplyMovementSpeed(float Speed);
+	void OnSpeedChanged(const FOnAttributeChangeData& Data);
+	FDelegateHandle SpeedChangedHandle;
 	// 서버의 최초 0 이하 전이만 사망 완료로 발행
 	void TryNotifyDefeated(const FOnAttributeChangeData& Data);
 

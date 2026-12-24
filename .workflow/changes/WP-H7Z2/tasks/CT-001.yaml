@@ -1,0 +1,20 @@
+id: CT-001
+title: 근접 공격 Montage 길이와 실제 배속으로 실행별 제한 시간 계산
+goal: |
+  FLB_STT_ActivateAbilityAndWait::EnterState에서 서버가 요청한 공격 Spec이 활성화된 뒤 실행별 제한 시간을 한 번 계산한다.
+  float ResolveMeleeTimeout(const ALB_MeleeMonster& Monster, const UAbilitySystemComponent& ASC, const FGameplayAbilitySpec& Spec, float FallbackSeconds)는 해당 Spec의 Montage 길이를 실제 배속으로 나누고 0.5초를 더한다.
+  재생 정보가 없거나 잘못된 경우 기존 TimeoutSeconds를 사용한다. Tick은 실행별 값을 사용하고 Cleanup에서 초기화한다.
+done_when:
+  - 해당 Spec의 인스턴스와 ASC의 재생 주체가 같은 경우에만 재생 길이와 RateScale을 포함한 배속을 사용한다
+  - 유효하지 않은 길이·배속·계산 결과는 기존 제한 시간으로 대체하고 StateTree 입력을 덮어쓰지 않는다
+  - 종료 결과 우선 처리, 대상 이탈·사망 시 취소, 구독 해제와 실행별 초기화를 유지한다
+allow:
+  - Source/LB/AI/StateTree/LB_STT_ActivateAbilityAndWait.h
+  - Source/LB/AI/StateTree/LB_STT_ActivateAbilityAndWait.cpp
+context:
+  - Source/LB/GAS/GA/LB_GA_MonsterMeleeAttack.cpp
+  - Source/LB/Character/Monster/LB_MeleeMonster.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 일반 빌드
+    use: build-editor
+  - manual: 기본 배속 공격이 1초를 넘어 진행되고 기존 Swarm01의 정상 종료와 강제 중단 경로가 유지된다
