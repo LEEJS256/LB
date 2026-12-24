@@ -7,6 +7,7 @@
 #include "Engine/DataAsset.h"
 #include "LB_DA_ClassInfo.generated.h"
 
+class ALB_AppearancePreviewActor;
 class ULB_PlayerDataAsset;
 class UPaperSprite;
 
@@ -65,6 +66,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Class")
 	TArray<FLB_ClassStat> Stats;
+
+	/** 외형 페이지에 세울 프리뷰 (BP_AppearancePreview_Rogue 등). 메시와 외형 선택지는 이 BP가 갖고 있다 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Class")
+	TSoftClassPtr<ALB_AppearancePreviewActor> PreviewActorClass;
 
 	/** false면 목록에는 보이지만 "준비 중"으로 선택 불가 (아직 안 만든 유형) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Class")
