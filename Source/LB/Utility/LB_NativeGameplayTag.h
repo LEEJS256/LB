@@ -248,6 +248,15 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Weapon_Dual_Right);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Weapon_Twohanded);
 #pragma endregion
 
+#pragma region CharacterClass
+// 캐릭터 유형 (캐릭터 생성 화면·세이브 슬롯에서 사용)
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Class);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Class_Rogue);	// 단검 도적
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Class_Archer);	// 아처
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Class_Katana);	// 카타나
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Class_Mage);		// 마법사
+#pragma endregion
+
 #pragma region Item
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Item);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Item_Equip);

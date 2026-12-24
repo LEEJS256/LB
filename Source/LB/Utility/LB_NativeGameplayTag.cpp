@@ -229,6 +229,14 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_Weapon_Dual_Right		, "Weapon.Dual.Right");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Weapon_Twohanded , "Weapon.Twohanded");
 #pragma endregion
 
+#pragma region CharacterClass
+UE_DEFINE_GAMEPLAY_TAG(TAG_Class			, "Class");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Class_Rogue		, "Class.Rogue");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Class_Archer	, "Class.Archer");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Class_Katana	, "Class.Katana");
+UE_DEFINE_GAMEPLAY_TAG(TAG_Class_Mage		, "Class.Mage");
+#pragma endregion
+
 
 #pragma region Item
 UE_DEFINE_GAMEPLAY_TAG(TAG_Item					, "Item");
