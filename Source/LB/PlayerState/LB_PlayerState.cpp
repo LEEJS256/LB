@@ -1,13 +1,16 @@
 // LB_PlayerState.cpp
 #include "LB_PlayerState.h"
 #include "AbilitySystemComponent.h"
+#include "Component/LB_AppearanceComponent.h"
 #include "Component/LB_InventoryComponent.h"
 #include "Component/LB_QuickSlotComponent.h"
 #include "Component/LB_SkillComponent.h"
 #include "Component/LB_ReviveComponent.h"
 #include "Data/LB_DA_ClassInfo.h"
 #include "Data/LB_PlayerDataAsset.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
 #include "Subsystem/LB_SaveSubsystem.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Utility/LB_NativeGameplayTag.h"
@@ -154,6 +157,8 @@ void ALB_PlayerState::ApplySavedCharacterInfo()
 		return;
 
 	const FLB_CharacterSaveData Current = Save->GetCurrentCharacter();
+	RequestSetAppearance(Current.Appearance);
+
 	if (Current.CharacterName.IsEmpty())
 		return;
 
@@ -165,6 +170,62 @@ void ALB_PlayerState::ApplySavedCharacterInfo()
 	// TODO(이어하기): 레벨/경험치/골드 등 진행값을 세이브 값으로 덮기 (4~5단계)
 }
 
+void ALB_PlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALB_PlayerState, Appearance);
+}
+
+void ALB_PlayerState::ClientInitialize(AController* C)
+{
+	Super::ClientInitialize(C);
+
+	// 호스트/싱글은 ApplySavedCharacterInfo에서 처리
+	if (HasAuthority())
+		return;
+
+	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+	if (Save && Save->HasCurrentCharacter())
+		RequestSetAppearance(Save->GetCurrentCharacter().Appearance);
+}
+
+void ALB_PlayerState::RequestSetAppearance(const FLB_AppearanceData& NewAppearance)
+{
+	if (!HasAuthority())
+	{
+		ServerSetAppearance(NewAppearance);
+		return;
+	}
+
+	Appearance = NewAppearance;
+	PushAppearanceToPawn();
+}
+
+void ALB_PlayerState::ServerSetAppearance_Implementation(const FLB_AppearanceData& NewAppearance)
+{
+	// 수치 범위는 적용할 때 AppearanceComponent가 맞춘다. 여기서는 비정상적으로 큰 배열만 거른다
+	constexpr int32 MaxFaceSliders = 64;
+	if (NewAppearance.FaceSliders.Num() > MaxFaceSliders)
+		return;
+
+	RequestSetAppearance(NewAppearance);
+}
+
+void ALB_PlayerState::OnRep_Appearance()
+{
+	PushAppearanceToPawn();
+}
+
+void ALB_PlayerState::PushAppearanceToPawn() const
+{
+	const APawn* OwnedPawn = GetPawn();
+	if (!OwnedPawn)
+		return;
+
+	if (ULB_AppearanceComponent* Comp = OwnedPawn->FindComponentByClass<ULB_AppearanceComponent>())
+		Comp->ApplyAppearance(Appearance);
+}
 
 void ALB_PlayerState::GrantDefaultGA(const ULB_PlayerDataAsset* Data)
 {

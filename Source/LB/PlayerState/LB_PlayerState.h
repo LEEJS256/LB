@@ -8,6 +8,7 @@
 #include "ActiveGameplayEffectHandle.h"
 #include "Utility/LB_NativeGameplayTag.h"
 #include "GameFramework/PlayerState.h"
+#include "Utility/Save/LB_SaveTypes.h"
 #include "LB_PlayerState.generated.h"
 
 
@@ -102,7 +103,32 @@ public:
 
 #pragma endregion  
 
+#pragma region Appearance
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// 클라이언트에서 자기 PlayerState가 처음 준비됐을 때 엔진이 호출. 여기서 내 세이브의 외형을 서버로 보낸다
+	virtual void ClientInitialize(AController* C) override;
+
+	const FLB_AppearanceData& GetAppearance() const { return Appearance; }
+
+	// 외형 변경 요청. 서버면 바로 적용, 클라이언트면 서버로 보낸다
+	UFUNCTION(BlueprintCallable, Category = "LB|Appearance")
+	void RequestSetAppearance(const FLB_AppearanceData& NewAppearance);
+#pragma endregion
+
 private:
+	UFUNCTION(Server, Reliable)
+	void ServerSetAppearance(const FLB_AppearanceData& NewAppearance);
+
+	UFUNCTION()
+	void OnRep_Appearance();
+
+	// 지금 조종 중인 Pawn의 AppearanceComponent에 적용 (Pawn이 아직 없으면 Pawn 쪽에서 가져간다)
+	void PushAppearanceToPawn() const;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
+	FLB_AppearanceData Appearance;
+
 	UFUNCTION()
 	void HandleInventoryUpdated();
 
