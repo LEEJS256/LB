@@ -4,6 +4,7 @@
 #include "LB_PlayerCharacter.h"
 
 #include "AbilitySystemComponent.h"
+#include "Component/LB_AppearanceComponent.h"
 #include "Component/LB_BattleComponent.h"
 #include "Component/LB_GasComponent.h"
 #include "Component/LB_MeleeHitboxComponent.h"
@@ -40,6 +41,7 @@ ALB_PlayerCharacter::ALB_PlayerCharacter()
 
 	GasComp = CreateDefaultSubobject<ULB_GasComponent>(TEXT("GasComp"));
 	EquipComp = CreateDefaultSubobject<ULB_EquipComponent>(TEXT("EquipComp"));
+	AppearanceComp = CreateDefaultSubobject<ULB_AppearanceComponent>(TEXT("AppearanceComp"));
 	MeleeHitbox = CreateDefaultSubobject<ULB_MeleeHitboxComponent>(TEXT("MeleeHitbox"));
 	MeleeHitbox->SetupAttachment(GetMesh());
 
@@ -175,6 +177,7 @@ void ALB_PlayerCharacter::PossessedBy(AController* NewController)
 	BindDeathTag(GetAbilitySystemComponent());
 	BindDelegate();
 	GiveDefaultWeapon();
+	ApplyAppearanceFromPlayerState();
 }
 
 void ALB_PlayerCharacter::OnRep_PlayerState()
@@ -184,6 +187,7 @@ void ALB_PlayerCharacter::OnRep_PlayerState()
 	BindDeathTag(GetAbilitySystemComponent());
 	BindDelegate();
 	GiveDefaultWeapon();
+	ApplyAppearanceFromPlayerState();
 }
 
 void ALB_PlayerCharacter::InitGAS()
@@ -192,6 +196,56 @@ void ALB_PlayerCharacter::InitGAS()
 	{
 		GasComp->InitFromPlayerState(PS);
 	}
+}
+
+void ALB_PlayerCharacter::ApplyAppearanceFromPlayerState()
+{
+	const ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (PS && AppearanceComp)
+		AppearanceComp->ApplyAppearance(PS->GetAppearance());
+}
+
+void ALB_PlayerCharacter::LB_Look(FName HairId, float HairLength, float Height, float ArmThickness)
+{
+#if !UE_BUILD_SHIPPING
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	FLB_AppearanceData NewAppearance = PS->GetAppearance();
+	NewAppearance.HairId = HairId;
+	NewAppearance.HairLength = HairLength;
+	NewAppearance.HeightScale = Height;
+	NewAppearance.ArmThickness = ArmThickness;
+	PS->RequestSetAppearance(NewAppearance);
+#endif
+}
+
+void ALB_PlayerCharacter::LB_HairColor(float R, float G, float B)
+{
+#if !UE_BUILD_SHIPPING
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	FLB_AppearanceData NewAppearance = PS->GetAppearance();
+	NewAppearance.bUseHairColor = true;
+	NewAppearance.HairColor = FLinearColor(R, G, B);
+	PS->RequestSetAppearance(NewAppearance);
+#endif
+}
+
+void ALB_PlayerCharacter::LB_Face(FName SliderId, float Value)
+{
+#if !UE_BUILD_SHIPPING
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	FLB_AppearanceData NewAppearance = PS->GetAppearance();
+	NewAppearance.SetFaceSlider(SliderId, Value);
+	PS->RequestSetAppearance(NewAppearance);
+#endif
 }
 
 void ALB_PlayerCharacter::AddMoveInput(const FVector2D& Axis2D)

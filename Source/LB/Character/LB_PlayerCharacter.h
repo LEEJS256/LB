@@ -11,6 +11,7 @@
 class ALB_Equipment;
 class ULB_GasComponent;
 class ULB_EquipComponent;
+class ULB_AppearanceComponent;
 class ULB_MeleeHitboxComponent;
 class ULB_BattleComponent;
 class UMotionWarpingComponent;
@@ -43,7 +44,22 @@ public:
 	ULB_GasComponent*	Get_GasComponent() const { return GasComp; }
 	ULB_EquipComponent* Get_EquipComponent() const { return EquipComp; }
 
+	ULB_AppearanceComponent* Get_AppearanceComponent() const { return AppearanceComp; }
+
 	void GiveDefaultWeapon();
+
+	// ---- 외형 테스트용 콘솔 명령 (~ 키). Shipping 빌드에서는 동작하지 않음 ----
+	// 예: LB_Look Hair_02 0.8 1.05 1.2  (헤어ID, 머리 길이, 키, 팔굵기)
+	UFUNCTION(Exec)
+	void LB_Look(FName HairId, float HairLength, float Height, float ArmThickness);
+
+	// 예: LB_HairColor 0.8 0.1 0.1
+	UFUNCTION(Exec)
+	void LB_HairColor(float R, float G, float B);
+
+	// 예: LB_Face EyeSize 0.5  (모프를 만들어 등록한 뒤)
+	UFUNCTION(Exec)
+	void LB_Face(FName SliderId, float Value);
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Equip")
 	TSubclassOf<ALB_Equipment> DefaultWeaponClass;
@@ -74,6 +90,9 @@ protected:
 	virtual void OnRep_PlayerState() override;
 
 	void InitGAS();
+
+	// PlayerState에 있는 외형을 내 메시에 적용 (리스폰해도 유지)
+	void ApplyAppearanceFromPlayerState();
 
 #pragma region FACING_AREA
 	// X 입력 부호로 좌/우 방향을 결정 (Y 입력만 있으면 기존 방향 유지)
@@ -118,6 +137,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Compoent|GAS")
 	TObjectPtr<ULB_EquipComponent> EquipComp;
+
+	// 헤어 / 키 / 팔굵기 / 얼굴 슬라이더 적용. BP에서 Options(DA_Appearance_*)를 지정한다
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "LB|Appearance")
+	TObjectPtr<ULB_AppearanceComponent> AppearanceComp;
 
 
 	// 근접 공격 판정 Box. 기본 비활성이며 판정 구간마다 Socket 또는 Character 축 + CurrentFacing 기준으로 배치
