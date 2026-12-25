@@ -2,12 +2,14 @@
 #include "UI/Menu/LB_MainMenuWidget.h"
 
 #include "Components/Widget.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Subsystem/LB_SaveSubsystem.h"
 #include "Subsystem/LB_SoundSubsystem.h"
 #include "UI/Menu/LB_CharacterCreateWidget.h"
+#include "UI/Menu/LB_ContinuePanel.h"
 #include "UI/SlateWidget/LB_Button.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
@@ -18,6 +20,13 @@ namespace
 		if (ULB_SoundSubsystem* Sound = ULB_SoundSubsystem::Get(WorldContext))
 			Sound->PlayUISound(SoundTag);
 	}
+}
+
+ULB_MainMenuWidget::ULB_MainMenuWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	// WBP_MainMenu에서 따로 지정하지 않으면 테스트맵으로 시작
+	NewGameLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/LB/Maps/Lvl_GameplayTest.Lvl_GameplayTest")));
 }
 
 bool ULB_MainMenuWidget::HasSaveData() const
@@ -32,11 +41,33 @@ void ULB_MainMenuWidget::SetOptionPanelVisible(bool bVisible)
 		return;
 
 	OptionPanel->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+	if (Btn_Option)
+		Btn_Option->SetSelected(bVisible);	// 펼쳐진 동안 버튼 강조
 }
 
 bool ULB_MainMenuWidget::IsOptionPanelVisible() const
 {
 	return OptionPanel && OptionPanel->IsVisible();
+}
+
+void ULB_MainMenuWidget::SetContinuePanelVisible(bool bVisible)
+{
+	if (!ContinuePanel)
+		return;
+
+	if (bVisible)
+		ContinuePanel->OpenPanel();
+
+	ContinuePanel->SetVisibility(bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+
+	if (Btn_Continue)
+		Btn_Continue->SetSelected(bVisible);
+}
+
+bool ULB_MainMenuWidget::IsContinuePanelVisible() const
+{
+	return ContinuePanel && ContinuePanel->IsVisible();
 }
 
 void ULB_MainMenuWidget::NativeConstruct()
@@ -57,8 +88,15 @@ void ULB_MainMenuWidget::NativeConstruct()
 	if (Btn_Quit)
 		Btn_Quit->OnClicked.AddUniqueDynamic(this, &ULB_MainMenuWidget::HandleQuitClicked);
 
+	if (ContinuePanel)
+	{
+		ContinuePanel->OnStart.BindUObject(this, &ULB_MainMenuWidget::HandleContinueStart);
+		ContinuePanel->OnSlotDeleted.BindUObject(this, &ULB_MainMenuWidget::HandleSlotDeleted);
+	}
+
 	SetMenuButtonsEnabled(true);
 	SetOptionPanelVisible(false);
+	SetContinuePanelVisible(false);
 }
 
 void ULB_MainMenuWidget::NativeDestruct()
@@ -74,6 +112,12 @@ void ULB_MainMenuWidget::NativeDestruct()
 
 	if (Btn_Quit)
 		Btn_Quit->OnClicked.RemoveAll(this);
+
+	if (ContinuePanel)
+	{
+		ContinuePanel->OnStart.Unbind();
+		ContinuePanel->OnSlotDeleted.Unbind();
+	}
 
 	if (CharacterCreateWidget)
 	{
@@ -91,12 +135,27 @@ void ULB_MainMenuWidget::HandleNewGameClicked()
 	if (bIsTraveling)
 		return;
 
+	// 갈 맵이 없으면 캐릭터만 만들어지고 화면이 멈추므로 생성 화면을 열기 전에 막는다
+	if (NewGameLevel.IsNull())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[MainMenu] NewGameLevel이 비어 있음 - WBP_MainMenu Class Defaults 확인"));
+		PlayMenuSound(this, TAG_Sound_UI_Error);
+		return;
+	}
+
 	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
 	if (Save && Save->FindEmptySlot() == INDEX_NONE)
 	{
-		// TODO(이어하기): 슬롯이 가득 찼다는 안내 + 이어하기 화면에서 삭제 유도
 		UE_LOG(LogTemp, Warning, TEXT("[MainMenu] 캐릭터 슬롯 %d개가 가득 참"), ULB_SaveSubsystem::MaxSlots);
 		PlayMenuSound(this, TAG_Sound_UI_Error);
+
+		// 이어하기 창에서 지울 캐릭터를 고르게 한다
+		if (ContinuePanel)
+		{
+			SetOptionPanelVisible(false);
+			SetContinuePanelVisible(true);
+			ContinuePanel->ShowSlotsFull();
+		}
 		return;
 	}
 
@@ -139,6 +198,7 @@ void ULB_MainMenuWidget::OpenCharacterCreate()
 	}
 
 	SetOptionPanelVisible(false);
+	SetContinuePanelVisible(false);
 	SetVisibility(ESlateVisibility::Collapsed);
 
 	if (!CharacterCreateWidget->IsInViewport())
@@ -163,14 +223,34 @@ void ULB_MainMenuWidget::HandleContinueClicked()
 	if (bIsTraveling)
 		return;
 
-	if (!HasSaveData())
+	if (!HasSaveData() || !ContinuePanel)
 	{
 		PlayMenuSound(this, TAG_Sound_UI_Error);
 		return;
 	}
 
-	// TODO(이어하기): 슬롯 선택 화면 열기
-	PlayMenuSound(this, TAG_Sound_UI_Open);
+	const bool bOpen = !IsContinuePanelVisible();
+	SetOptionPanelVisible(false);
+	SetContinuePanelVisible(bOpen);
+	PlayMenuSound(this, bOpen ? TAG_Sound_UI_Open : TAG_Sound_UI_Close);
+}
+
+void ULB_MainMenuWidget::HandleContinueStart(int32 SlotIndex)
+{
+	if (bIsTraveling)
+		return;
+
+	// 고른 캐릭터는 ContinuePanel이 세이브 서브시스템의 현재 캐릭터로 읽어 둔 상태
+	UE_LOG(LogTemp, Log, TEXT("[MainMenu] 이어하기 (슬롯 %d) - 게임 맵으로 이동"), SlotIndex);
+	OpenGameLevel(NewGameOptions);
+}
+
+void ULB_MainMenuWidget::HandleSlotDeleted()
+{
+	SetMenuButtonsEnabled(true);	// 이어하기 버튼 상태 다시 계산
+
+	if (!HasSaveData())
+		SetContinuePanelVisible(false);
 }
 
 void ULB_MainMenuWidget::HandleOptionClicked()
@@ -186,6 +266,7 @@ void ULB_MainMenuWidget::HandleOptionClicked()
 	}
 
 	const bool bOpen = !IsOptionPanelVisible();
+	SetContinuePanelVisible(false);
 	SetOptionPanelVisible(bOpen);
 	PlayMenuSound(this, bOpen ? TAG_Sound_UI_Open : TAG_Sound_UI_Close);
 }
@@ -226,6 +307,7 @@ void ULB_MainMenuWidget::OpenGameLevel(const FString& Options)
 	bIsTraveling = true;
 	SetMenuButtonsEnabled(false);
 	SetOptionPanelVisible(false);
+	SetContinuePanelVisible(false);
 
 	// 메뉴의 UI 전용 입력 모드는 맵을 넘어가도 뷰포트에 남는다.
 	// 게임 맵을 에디터에서 바로 켰을 때와 같은 상태로 돌려놓고 넘어간다.
