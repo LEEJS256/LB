@@ -64,12 +64,16 @@ public:
 #pragma endregion
 
 #pragma region Volume
-	// 0 ~ 1. BGM은 바로 반영, 효과음은 다음 재생부터 반영 (저장은 추후 SaveGame/GameUserSettings)
+	// 0 ~ 1. BGM은 바로 반영, 효과음은 다음 재생부터 반영. 파일로 남기려면 SaveVolumes
 	UFUNCTION(BlueprintCallable, Category = "LB|Sound")
 	void SetVolume(ELB_SoundVolume Category, float NewVolume);
 
 	UFUNCTION(BlueprintPure, Category = "LB|Sound")
 	float GetVolume(ELB_SoundVolume Category) const;
+
+	// 지금 볼륨을 이 PC의 GameUserSettings.ini에 저장. 다음 실행 때 Initialize에서 읽는다
+	UFUNCTION(BlueprintCallable, Category = "LB|Sound")
+	void SaveVolumes() const;
 #pragma endregion
 
 private:
@@ -82,6 +86,7 @@ private:
 
 	bool PlayBGMRow(FName RowName, const FLB_DT_Sound& Row, float FadeTime);
 	void ApplyBGMVolume();
+	void LoadVolumes();
 
 	// 맵 로드 (PIE 포함) → Sound.BGM.Map.<맵 이름> 행이 있으면 재생
 	void OnWorldInitializedActors(const UWorld::FActorsInitializedParams& Params);

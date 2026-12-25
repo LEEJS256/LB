@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LB.h"
 #include "Misc/App.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Sound/SoundBase.h"
 #include "Subsystem/LB_GameInstance.h"
 #include "TimerManager.h"
@@ -18,6 +19,11 @@
 namespace
 {
 	const TCHAR* MapBGMPrefix = TEXT("Sound.BGM.Map.");
+
+	// GameUserSettings.ini 저장 위치. 키 순서 = ELB_SoundVolume
+	const TCHAR* VolumeSection = TEXT("LB.Sound");
+	const TCHAR* VolumeKeys[] = { TEXT("Master"), TEXT("BGM"), TEXT("SFX"), TEXT("UI") };
+	static_assert(UE_ARRAY_COUNT(VolumeKeys) == static_cast<int32>(ELB_SoundVolume::MAX), "VolumeKeys와 ELB_SoundVolume 개수가 다름");
 }
 
 bool ULB_SoundSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -31,6 +37,8 @@ bool ULB_SoundSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void ULB_SoundSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+
+	LoadVolumes();
 
 	WorldInitHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &ULB_SoundSubsystem::OnWorldInitializedActors);
 }
@@ -273,6 +281,30 @@ float ULB_SoundSubsystem::GetVolume(ELB_SoundVolume Category) const
 		return 0.f;
 
 	return Volumes[static_cast<uint8>(Category)];
+}
+
+void ULB_SoundSubsystem::LoadVolumes()
+{
+	if (!GConfig)
+		return;
+
+	for (int32 i = 0; i < UE_ARRAY_COUNT(VolumeKeys); ++i)
+	{
+		float Saved = 1.f;
+		if (GConfig->GetFloat(VolumeSection, VolumeKeys[i], Saved, GGameUserSettingsIni))
+			Volumes[i] = FMath::Clamp(Saved, 0.f, 1.f);
+	}
+}
+
+void ULB_SoundSubsystem::SaveVolumes() const
+{
+	if (!GConfig)
+		return;
+
+	for (int32 i = 0; i < UE_ARRAY_COUNT(VolumeKeys); ++i)
+		GConfig->SetFloat(VolumeSection, VolumeKeys[i], Volumes[i], GGameUserSettingsIni);
+
+	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 float ULB_SoundSubsystem::GetFinalVolume(ELB_SoundVolume Category) const
