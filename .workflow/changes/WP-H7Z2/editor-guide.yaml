@@ -1,0 +1,32 @@
+steps:
+  - id: E01
+    before: PR
+    title: 캐릭터 BP와 외형 구성
+    items:
+      - target: /Game/LB/Character/BP_HalfEatenZombie
+        action: BP_MeleeMonster 기반 자식 BP에 HalfEatenZombie Mesh를 지정하고 캡슐 크기, 발 높이와 정면 방향을 맞춘다.
+        expected: 발이 바닥에 닿고 기존 근접 Hitbox와 스폰 시 AI 빙의 설정이 유지된다.
+  - id: E02
+    before: PR
+    title: 대기·걷기·사망 애니메이션 연결
+    items:
+      - target: /Game/LB/Animation/ABP_HalfEatenZombie
+        action: 공용 ABPT_Monster를 기반으로 전용 Skeleton의 AnimBP를 만들어 캐릭터에 지정한다. A+000_Idle, A+112_Monster_Walk, 비루프 A+189_dying_backwards를 연결하고 사망 수명을 클립에 맞춘다.
+        expected: GroundSpeed에 따라 대기와 걷기가 전환되고 bIsDead가 공격 Slot보다 우선해 사망 동작을 한 번 재생한다.
+  - id: E03
+    before: PR
+    title: 단발 공격 Montage와 타격 구간 제작
+    items:
+      - target: /Game/LB/Animation/Montage/AM_HalfEatenZombie_Attack
+        action: A+004_Attack을 기존 AnimBP의 공격 Slot에 연결한다. 손이 닿는 구간에 LB Melee Hit Window 하나를 배치하고 HitboxSettings와 HitDamage를 설정한다.
+        expected: 좌우 공격 모두 손이 닿는 동안에만 정면에 판정이 생긴다.
+  - id: E04
+    before: PR
+    title: 전용 공격 GA와 몬스터 데이터 연결
+    items:
+      - target: /Game/LB/GAS/GA_HalfEatenZombie_Attack
+        action: GA_MonsterMeleeAttack의 자식 BP에 전용 AttackMontage를 지정하고 기존 피해 GE 설정을 유지한다.
+        expected: 기존 서버 공격 로직이 전용 Montage를 한 번 재생한다.
+      - target: /Game/LB/Data/DA_Monster_HalfEatenZombie
+        action: DA_Monster_Melee를 복제해 이름을 훼손된 주민으로 설정한다. 초깃값은 Health와 MaxHealth 100, Attack 10, Armor 0, Speed 180으로 둔다. StartupGA의 기존 근접 공격을 전용 GA로 교체하고 캐릭터 BP의 MonsterData에 연결한다.
+        expected: 근접 공격은 전용 GA 하나만 부여되며 기존 팀 GE와 드롭 설정이 유지된다.

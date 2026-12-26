@@ -37,7 +37,7 @@ struct FLB_STT_ActivateAbilityAndWaitInstanceData
 	UPROPERTY(EditAnywhere, Category = "Parameter")
 	float AttackHeightTolerance = 0.f;
 
-	// 공격 종료 대기 최대 시간(초). 0 이하면 진입 실패
+	// 재생 중인 공격 Montage의 길이·배속을 읽을 수 없을 때만 사용하는 제한 시간(초). 0 이하면 진입 실패
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0.01"))
 	float TimeoutSeconds = 3.f;
 
@@ -53,6 +53,7 @@ struct FLB_STT_ActivateAbilityAndWaitInstanceData
 	TWeakObjectPtr<AActor> AttackTarget;
 
 	float ElapsedTime = 0.f;
+	float ExecutionTimeoutSeconds = 0.f;
 
 	// 이 Task가 시작했고 아직 종료·취소되지 않은 실행이 있는지
 	bool bOwnsExecution = false;

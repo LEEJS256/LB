@@ -35,6 +35,14 @@ void ALB_MeleeMonster::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 void ALB_MeleeMonster::BeginPlay()
 {
+	// 이동과 타격은 월드 X축 기준이다. 스폰 지점의 Yaw가 Mesh의 좌우 반전에 중복 적용되지 않게 한다.
+	if (HasAuthority())
+	{
+		FRotator Rotation = GetActorRotation();
+		Rotation.Yaw = 0.f;
+		SetActorRotation(Rotation, ETeleportType::TeleportPhysics);
+	}
+
 	Super::BeginPlay();
 
 	// OnRep가 먼저 와도 Mesh 회전은 캐시 전까지 적용하지 않으므로 여기서 읽는 값이 초기 회전. 이후 현재 복제값을 다시 적용
