@@ -102,7 +102,8 @@ void ALB_PlayerCharacter::OnSpeedChanged(const FOnAttributeChangeData& Data)
 
 void ALB_PlayerCharacter::GiveDefaultWeapon()
 {
-	if (!HasAuthority() || DefaultWeaponItemCode.IsNone()) return;
+	if (!HasAuthority())
+		return;
 
 	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
 	ULB_InventoryComponent* Inv = PS ? PS->Get_InventoryComponent() : nullptr;
@@ -116,6 +117,10 @@ void ALB_PlayerCharacter::GiveDefaultWeapon()
 
 	// 세이브에서 이어한 캐릭터가 맨손이면 무기를 벗어 둔 상태로 저장한 것이므로 기본 무기를 주지 않는다
 	if (PS->IsProgressRestored())
+		return;
+
+	// 기본 무기 코드가 비어 있어도 위의 재부착은 해야 하므로 여기서 검사한다
+	if (DefaultWeaponItemCode.IsNone())
 		return;
 
 	// PlayerState는 리스폰해도 유지되니까 인벤에 이미 있으면 AddItem 생략
