@@ -25,6 +25,9 @@ EStateTreeRunStatus FLB_STT_ChaseTarget::EnterState(FStateTreeExecutionContext& 
 	FInstanceDataType& InstanceData = Context.GetInstanceData(*this);
 	Cleanup(InstanceData);
 	InstanceData.bMoveRequested = false;
+	InstanceData.MoveRequestId = FAIRequestID::InvalidRequest;
+	InstanceData.bHasDestination = false;
+	InstanceData.LastDestination = FVector::ZeroVector;
 	InstanceData.bArrived = false;
 	InstanceData.bMoveFailed = false;
 	InstanceData.ApproachSide = 0.f;
@@ -138,7 +141,7 @@ EStateTreeRunStatus FLB_STT_ChaseTarget::UpdateChase(FInstanceDataType& Instance
 	}
 
 	const FVector Destination(TargetLocation.X + InstanceData.ApproachSide * InstanceData.ApproachOffsetX, TargetLocation.Y, TargetLocation.Z);
-	const bool bDestinationMoved = !InstanceData.bMoveRequested
+	const bool bDestinationMoved = !InstanceData.bHasDestination
 		|| FVector::DistSquared(Destination, InstanceData.LastDestination) >= FMath::Square(InstanceData.RepathDistance);
 
 	if (!bDestinationMoved)
@@ -147,26 +150,47 @@ EStateTreeRunStatus FLB_STT_ChaseTarget::UpdateChase(FInstanceDataType& Instance
 		return InstanceData.bArrived ? EStateTreeRunStatus::Failed : EStateTreeRunStatus::Running;
 	}
 
+	// MoveToLocation이 이전 요청을 동기 취소하며 OnRequestFinished를 즉시 방송하므로,
+	// 호출 전에 이전 요청 소유 표시와 도착 기록을 해제해 그 취소가 bMoveFailed로 반영되지 않게 함
+	InstanceData.bMoveRequested = false;
+	InstanceData.MoveRequestId = FAIRequestID::InvalidRequest;
+	InstanceData.bArrived = false;
+
 	const EPathFollowingRequestResult::Type Result = AIController->MoveToLocation(Destination, -1.f, false, true, true, false);
-	if (Result == EPathFollowingRequestResult::Failed)
+	switch (Result)
 	{
+	case EPathFollowingRequestResult::RequestSuccessful:
+		// 유효 ID를 소유하는 경우는 이것뿐. 이후 다른 ID의 늦은 완료 통지는 OnMoveFinished에서 무시됨
+		InstanceData.LastDestination = Destination;
+		InstanceData.bHasDestination = true;
+		InstanceData.MoveRequestId = AIController->GetCurrentMoveRequestID();
+		InstanceData.bMoveRequested = InstanceData.MoveRequestId.IsValid();
+		return EStateTreeRunStatus::Running;
+
+	case EPathFollowingRequestResult::AlreadyAtGoal:
+		// 요청 없이 도착만 기록. 목적지가 RepathDistance 이상 바뀌기 전에는 재요청하지 않음
+		InstanceData.LastDestination = Destination;
+		InstanceData.bHasDestination = true;
+		InstanceData.bArrived = true;
+		return EStateTreeRunStatus::Running;
+
+	default:
+		InstanceData.bHasDestination = false;
 		return EStateTreeRunStatus::Failed;
 	}
-
-	InstanceData.LastDestination = Destination;
-	InstanceData.bMoveRequested = true;
-	InstanceData.bArrived = Result == EPathFollowingRequestResult::AlreadyAtGoal;
-	InstanceData.MoveRequestId = AIController->GetCurrentMoveRequestID();
-	return EStateTreeRunStatus::Running;
 }
 
 void FLB_STT_ChaseTarget::OnMoveFinished(FInstanceDataType& InstanceData, FAIRequestID RequestId, const FPathFollowingResult& Result)
 {
-	// 목적지 갱신으로 중단된 이전 요청은 무시
+	// 소유한 활성 요청이 아니면(교체 중 동기 취소된 이전 요청, 늦게 온 다른 ID) 무시
 	if (!InstanceData.bMoveRequested || RequestId != InstanceData.MoveRequestId)
 	{
 		return;
 	}
+
+	// 현재 요청이 끝났으므로 소유를 해제. 실패 기록은 다음 갱신에서 Failed로 확정될 때까지 유지
+	InstanceData.bMoveRequested = false;
+	InstanceData.MoveRequestId = FAIRequestID::InvalidRequest;
 
 	if (Result.IsSuccess())
 	{
@@ -186,6 +210,7 @@ void FLB_STT_ChaseTarget::Cleanup(FInstanceDataType& InstanceData)
 		InstanceData.UpdateTimerHandle.Invalidate();
 		InstanceData.MoveFinishedHandle.Reset();
 		InstanceData.bMoveRequested = false;
+		InstanceData.MoveRequestId = FAIRequestID::InvalidRequest;
 		return;
 	}
 
@@ -200,12 +225,14 @@ void FLB_STT_ChaseTarget::Cleanup(FInstanceDataType& InstanceData)
 	}
 	InstanceData.MoveFinishedHandle.Reset();
 
-	// 다른 이동 요청은 건드리지 않고 이 Task가 낸 요청만 중단
-	if (InstanceData.bMoveRequested && AIController->GetCurrentMoveRequestID() == InstanceData.MoveRequestId)
+	// 구독 해제 후, 다른 이동 요청은 건드리지 않고 이 Task가 소유한 활성 요청만 중단
+	if (InstanceData.bMoveRequested && InstanceData.MoveRequestId.IsValid()
+		&& AIController->GetCurrentMoveRequestID() == InstanceData.MoveRequestId)
 	{
 		AIController->StopMovement();
 	}
 	InstanceData.bMoveRequested = false;
+	InstanceData.MoveRequestId = FAIRequestID::InvalidRequest;
 }
 
 bool FLB_STT_ChaseTarget::IsInAttackRange(const FInstanceDataType& InstanceData, const FVector& Delta)

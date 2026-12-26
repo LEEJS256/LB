@@ -43,12 +43,18 @@ struct FLB_STT_ChaseTargetInstanceData
 
 	FTimerHandle UpdateTimerHandle;
 	FDelegateHandle MoveFinishedHandle;
+
+	// 이 Task가 소유한 활성 이동 요청 ID. bMoveRequested일 때만 유효
 	FAIRequestID MoveRequestId;
 	FVector LastDestination = FVector::ZeroVector;
 
 	// Target 기준 접근 방향. +1이면 Target의 +X 쪽에 선다. 진입 시 한 번 정하고 유지
 	float ApproachSide = 0.f;
 
+	// LastDestination이 기록되었는지(RequestSuccessful 또는 AlreadyAtGoal). 활성 요청 여부와 별개
+	bool bHasDestination = false;
+
+	// 이 Task가 낸 이동 요청이 진행 중인지(RequestSuccessful로 유효 ID를 소유)
 	bool bMoveRequested = false;
 	bool bArrived = false;
 	bool bMoveFailed = false;
