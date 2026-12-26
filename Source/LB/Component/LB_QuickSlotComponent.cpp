@@ -213,6 +213,50 @@ void ULB_QuickSlotComponent::RefreshItemSlots()
 	}
 }
 
+// ------------------------------------------------------------------ 세이브
+
+void ULB_QuickSlotComponent::ExportSaveData(TArray<FName>& OutSkillCodes, TArray<FName>& OutItemCodes) const
+{
+	OutSkillCodes.Reset();
+	for (const FLB_QuickSlotEntry& Entry : SkillSlots)
+	{
+		OutSkillCodes.Add(Entry.SkillCode);
+	}
+
+	OutItemCodes.Reset();
+	for (const FLB_QuickSlotEntry& Entry : ItemSlots)
+	{
+		OutItemCodes.Add(Entry.ItemCode);
+	}
+}
+
+void ULB_QuickSlotComponent::ImportSaveData(const TArray<FName>& InSkillCodes, const TArray<FName>& InItemCodes)
+{
+	AActor* OwnerActor = GetOwner();
+	if (!OwnerActor || !OwnerActor->HasAuthority())
+		return;
+
+	const ULB_SkillComponent* Skills = GetSkillComp();
+	for (int32 i = 0; i < SkillSlots.Num(); ++i)
+	{
+		SkillSlots[i] = FLB_QuickSlotEntry();
+		if (Skills && InSkillCodes.IsValidIndex(i) && Skills->IsSkillLearned(InSkillCodes[i]))
+			SkillSlots[i].SkillCode = InSkillCodes[i];
+	}
+
+	// 다 써서 0개인 아이템도 칸에는 남아 있는 게 정상이라, 등록할 때와 달리 보유 수량은 보지 않는다
+	for (int32 i = 0; i < ItemSlots.Num(); ++i)
+	{
+		ItemSlots[i] = FLB_QuickSlotEntry();
+		if (InItemCodes.IsValidIndex(i) && GetItemInfo(InItemCodes[i]))
+			ItemSlots[i].ItemCode = InItemCodes[i];
+	}
+
+	OwnerActor->ForceNetUpdate();
+	OnRep_SkillSlots(); // 서버(리슨서버 호스트)는 OnRep이 안 불려서 수동 호출
+	OnRep_ItemSlots();
+}
+
 void ULB_QuickSlotComponent::BeginPlay()
 {
 	Super::BeginPlay();

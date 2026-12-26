@@ -13,6 +13,7 @@ class ALB_DropItem;
 class ULB_DA_ItemInfo;
 class ULB_DA_EquipInfo;
 class ULB_EquipComponent;
+struct FLB_InventorySaveData;
 
 /** 장비창 한 칸에 장착된 아이템. 장착하면 인벤토리 배열에서 빠져서 여기로 옮겨진다 */
 USTRUCT(BlueprintType)
@@ -39,6 +40,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryUpdated);
  *   4. 인벤토리 RPC     : UI → 서버 요청 (사용/이동/정렬/버리기)
  *   5. 장비 조작        : 서버 전용 (장착/해제/교환)
  *   6. 장비창 RPC       : UI → 서버 요청
+ *   7. 세이브           : 저장 데이터로 내보내기 / 되돌리기
  * protected
  *   설정값 / 복제 데이터 / OnRep
  * private
@@ -160,6 +162,19 @@ public:
 	/** 같은 종류 장비칸끼리 교환 (악세 0~3) */
 	UFUNCTION(Server, Reliable, Category = "Inventory|Equip")
 	void Server_SwapEquipSlots(const FLB_EquipSlotKey& A, const FLB_EquipSlotKey& B);
+
+	// ==========================================
+	// 7. 세이브
+	// ==========================================
+
+	/** 인벤토리 칸 배치와 장착 장비를 저장 데이터에 담는다 */
+	void ExportSaveData(FLB_InventorySaveData& Out) const;
+
+	/**
+	 * 저장 데이터로 인벤토리와 장비를 통째로 바꾼다 (서버 전용).
+	 * 장비 효과(GE)까지 적용한다. 무기 액터는 Pawn이 ReattachEquippedWeapon으로 붙인다.
+	 */
+	void ImportSaveData(const FLB_InventorySaveData& In);
 
 protected:
 	// ==========================================
