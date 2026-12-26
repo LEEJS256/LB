@@ -77,6 +77,9 @@ void ULB_BattleComponent::BindCombatStateEvents()
 
 	ASC->RegisterGameplayTagEvent(TAG_State_Action_Attacking, EGameplayTagEventType::NewOrRemoved)
 		.AddUObject(this, &ULB_BattleComponent::OnATKTagChanged);
+	// 스킬도 평타와 같은 방식으로 무기를 손에 든다
+	ASC->RegisterGameplayTagEvent(TAG_State_Action_Skill, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &ULB_BattleComponent::OnATKTagChanged);
 	bATKBound = true;
 }
 
@@ -91,11 +94,16 @@ void ULB_BattleComponent::OnATKTagChanged(const FGameplayTag Tag, int32 NewCount
 	if (NewCount > 0)
 	{
 		EquipComp->EnterCombat();
+		return;
 	}
-	else
-	{
-		EquipComp->ReserveExitCombat();
-	}
+
+	// 스킬이 평타를 캔슬하면 스킬 태그가 붙은 뒤에 평타 태그가 빠진다. 아직 공격 중이면 복귀를 예약하지 않는다
+	const UAbilitySystemComponent* ASC = ResolveAbilitySystemComponent();
+	if (ASC && (ASC->HasMatchingGameplayTag(TAG_State_Action_Attacking)
+		|| ASC->HasMatchingGameplayTag(TAG_State_Action_Skill)))
+		return;
+
+	EquipComp->ReserveExitCombat();
 }
 
 
