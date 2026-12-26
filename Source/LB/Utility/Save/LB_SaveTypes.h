@@ -4,6 +4,8 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
+#include "UI/UI_Utility/LB_EquipSlotKey.h"
+#include "Utility/LB_SkillEntry.h"
 #include "LB_SaveTypes.generated.h"
 
 /** 얼굴 슬라이더 값 하나 (-1 ~ 1, 0 = 원래 얼굴) */
@@ -115,10 +117,94 @@ struct FLB_CharacterSummary
 	FDateTime LastPlayed;
 };
 
+/** 인벤토리 한 칸 (빈 칸은 저장하지 않는다) */
+USTRUCT(BlueprintType)
+struct FLB_SavedItem
+{
+	GENERATED_BODY()
+
+	/** 인벤토리 칸 번호. 배치를 그대로 되돌리는 데 쓴다 */
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	int32 SlotIndex = 0;
+
+	/** 마스터 아이템 DT의 RowName */
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	FName ItemCode;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	int32 Count = 1;
+};
+
+/** 장비창 한 칸 */
+USTRUCT(BlueprintType)
+struct FLB_SavedEquip
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	FLB_EquipSlotKey SlotKey;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	FName ItemCode;
+};
+
+/** 인벤토리 + 장비. ULB_InventoryComponent의 ExportSaveData / ImportSaveData가 채우고 되돌린다 */
+USTRUCT(BlueprintType)
+struct FLB_InventorySaveData
+{
+	GENERATED_BODY()
+
+	/** 해금된 인벤토리 칸 수 */
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	int32 UnlockedSlots = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	TArray<FLB_SavedItem> Items;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	TArray<FLB_SavedEquip> Equipped;
+};
+
+/** 플레이하면서 바뀌는 값 묶음 */
+USTRUCT(BlueprintType)
+struct FLB_CharacterProgress
+{
+	GENERATED_BODY()
+
+	/** false면 아직 한 번도 저장하지 않은 캐릭터(새 캐릭터, 옛 세이브) → DA 기본값과 시작 아이템을 쓴다 */
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	bool bSaved = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	float Exp = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	float MaxExp = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	float Gold = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	FLB_InventorySaveData Inventory;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	TArray<FLB_SkillEntry> Skills;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	int32 SkillPoints = 0;
+
+	/** 퀵슬롯 배치. 배열 순서 = 칸 번호, None = 빈 칸 */
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	TArray<FName> QuickSkills;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	TArray<FName> QuickItems;
+};
+
 /**
  * 캐릭터 한 명의 저장 데이터.
- * 1차 범위: 이름 / 유형 / 외형 / 레벨 / 시간.
- * 다음 범위(인벤토리·장비·스킬·퀵슬롯·골드·위치)는 SaveVersion을 올리면서 추가한다.
+ * 버전 1: 이름 / 유형 / 외형 / 레벨 / 시간.
+ * 버전 2: Progress(경험치·골드·인벤토리·장비·스킬·퀵슬롯) 추가.
  */
 USTRUCT(BlueprintType)
 struct FLB_CharacterSaveData
@@ -136,6 +222,9 @@ struct FLB_CharacterSaveData
 
 	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
 	int32 Level = 1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
+	FLB_CharacterProgress Progress;
 
 	UPROPERTY(BlueprintReadOnly, Category = "LB|Save")
 	FDateTime CreatedAt;
