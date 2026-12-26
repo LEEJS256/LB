@@ -144,6 +144,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
 	TObjectPtr<UInputAction> ReviveAction;
 
+	// 게임 메뉴 (IA_OptionMenu) - F10 / ESC
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> OptionMenuAction;
+
 #pragma endregion
 
 private:
@@ -185,6 +189,7 @@ private:
 	void OnCameraOrbitCompleted(const FInputActionValue& Value);
 	void OnCameraLook(const FInputActionValue& Value);
 	void OnRevivePressed(const FInputActionValue& Value);
+	void OnOptionMenuPressed(const FInputActionValue& Value);
 
 	void OnSkillSlot(int32 Index);
 	void OnItemSlot(int32 Index);

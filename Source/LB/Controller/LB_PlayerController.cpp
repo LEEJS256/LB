@@ -169,6 +169,11 @@ void ALB_PlayerController::SetupInputComponent()
 			EnhancedInputComponent->BindAction(ReviveAction, ETriggerEvent::Started, this,
 			                                   &ALB_PlayerController::OnRevivePressed);
 		}
+		if (OptionMenuAction)
+		{
+			EnhancedInputComponent->BindAction(OptionMenuAction, ETriggerEvent::Started, this,
+			                                   &ALB_PlayerController::OnOptionMenuPressed);
+		}
 
 	
 		for (int32 i = 0; i < SkillSlotActions.Num(); ++i)
@@ -625,6 +630,23 @@ void ALB_PlayerController::TurnOn_SkillInfo(const FInputActionValue& Value)
 
 	HUDWidget->SetSkillInfoVisible(!HUDWidget->IsSkillStatVisible());
 	RefreshUIInputMode();
+}
+
+void ALB_PlayerController::OnOptionMenuPressed(const FInputActionValue& Value)
+{
+	// 채팅 입력 중에는 채팅창이 키를 쓴다
+	if (!IsLocalController() || !HUDWidget || HUDWidget->IsChatInputOpen())
+		return;
+
+	// 열린 창이 있으면 그 창부터 닫고, 아무 창도 없을 때 메뉴를 연다
+	if (!HUDWidget->IsGameMenuVisible() && (HUDWidget->IsInventoryVisible() || HUDWidget->IsSkillStatVisible()))
+	{
+		CloseInventory();
+		CloseSkillStat();
+		return;
+	}
+
+	ToggleGameMenu();
 }
 
 void ALB_PlayerController::Dodge(const FInputActionValue& Value)
