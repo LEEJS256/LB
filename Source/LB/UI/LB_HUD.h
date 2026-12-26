@@ -11,6 +11,8 @@ class ULB_InventoryPanel;
 class ULB_QuickSlotPanel;
 class ULB_SkillStatPanel;
 class ULB_ChatPanel;
+class ULB_Button;
+class ULB_GameMenuWidget;
 UCLASS()
 class LB_API ULB_HUD : public UUserWidget
 {
@@ -38,6 +40,12 @@ public:
 	void SetInventoryVisible(bool bVisible);
 
 	void SetSkillInfoVisible(bool bVisible);
+
+	/** 우측 상단 버튼으로 여는 게임 메뉴 (옵션 / 세이브) */
+	UFUNCTION(BlueprintPure, Category = "HUD")
+	bool IsGameMenuVisible() const;
+
+	void SetGameMenuVisible(bool bVisible);
 protected:
 
 	virtual void NativeConstruct() override;
@@ -48,6 +56,12 @@ protected:
 	
 	UFUNCTION()
 	void HandleInventoryCloseRequested();
+
+	UFUNCTION()
+	void HandleMenuButtonClicked();
+
+	UFUNCTION()
+	void HandleGameMenuCloseRequested();
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<ULB_PlayerStatus> PlayerStatus_P1;
@@ -66,4 +80,12 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<ULB_ChatPanel> BP_ChatPanel;
+
+	/** 우측 상단 메뉴 버튼 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<ULB_Button> Btn_Menu;
+
+	/** 메뉴 창 (WBP_GameMenu) */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<ULB_GameMenuWidget> BP_GameMenu;
 };
