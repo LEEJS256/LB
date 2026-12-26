@@ -79,6 +79,12 @@ public:
 	// 서버 전용, 1회만 실행 (GasComponent가 호출)
 	void InitializePlayerDA();
 
+	// 시작값(또는 세이브 값) 적용이 끝났는지. 끝나기 전에는 저장할 진행값이 없다
+	bool IsStartupApplied() const { return bStartupApplied; }
+
+	// 세이브의 진행값으로 시작했는지. true면 시작 아이템과 기본 무기를 다시 주지 않는다
+	bool IsProgressRestored() const { return bProgressRestored; }
+
 	void GrantDefaultGA(const ULB_PlayerDataAsset* Data);
 	void ApplyDefaultAttributes(const ULB_PlayerDataAsset* Data);
 
@@ -140,12 +146,17 @@ private:
 	// [변경] 리스폰 때 어빌리티/GE가 중복 적용되지 않게 하는 가드
 	bool bStartupApplied = false;
 
+	bool bProgressRestored = false;
+
 	// 이 PlayerState가 세이브의 현재 캐릭터를 쓸 수 있는지 (서버에서 로컬로 조종하는 플레이어 = 호스트/싱글)
 	bool CanUseLocalSave() const;
 
 	// 세이브의 현재 캐릭터 유형으로 DA를 고르고, 없으면 CharacterData
 	const ULB_PlayerDataAsset* ResolvePlayerData() const;
 
-	// 세이브의 캐릭터 이름을 PlayerState / AttributeSet에 넣는다
+	// 세이브의 외형, 레벨, 이름을 PlayerState / AttributeSet에 넣는다
 	void ApplySavedCharacterInfo();
+
+	// 세이브의 경험치·골드·인벤토리·장비·스킬·퀵슬롯을 되돌린다. 저장된 진행값이 없으면 false
+	bool RestoreSavedProgress();
 };

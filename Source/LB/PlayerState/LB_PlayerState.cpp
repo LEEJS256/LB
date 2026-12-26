@@ -104,13 +104,16 @@ void ALB_PlayerState::InitializePlayerDA()
 
 	GrantDefaultGA(PlayerDA);
 	ApplyDefaultAttributes(PlayerDA);
-	// TODO(저장 확장): 인벤토리를 저장하게 되면 "시작 아이템 지급 완료" 표시를 보고 한 번만 지급
-	GrantDefaultItems(PlayerDA);
 
 	if (SkillComponent)
 	{
 		SkillComponent->InitAvailableSkills(PlayerDA->AvailableSkills);
 	}
+
+	// 저장된 진행값이 있으면 그걸로 시작하고, 없을 때(새 캐릭터, 옛 세이브)만 시작 아이템을 준다
+	bProgressRestored = RestoreSavedProgress();
+	if (!bProgressRestored)
+		GrantDefaultItems(PlayerDA);
 
 	// DA의 기본 이름(Player_Name) 위에 세이브 캐릭터 이름을 덮는다
 	ApplySavedCharacterInfo();
@@ -159,6 +162,10 @@ void ALB_PlayerState::ApplySavedCharacterInfo()
 	const FLB_CharacterSaveData Current = Save->GetCurrentCharacter();
 	RequestSetAppearance(Current.Appearance);
 
+	// 진행값이 없는 새 캐릭터는 1레벨로 저장되므로, DA 시작 레벨보다 높을 때만 덮는다
+	if (AttributeSet && (bProgressRestored || Current.Level > AttributeSet->GetLevel()))
+		AttributeSet->SetLevel(Current.Level);
+
 	if (Current.CharacterName.IsEmpty())
 		return;
 
@@ -166,8 +173,41 @@ void ALB_PlayerState::ApplySavedCharacterInfo()
 
 	if (AttributeSet)
 		AttributeSet->Set_PlayerName(FName(*Current.CharacterName));
+}
 
-	// TODO(이어하기): 레벨/경험치/골드 등 진행값을 세이브 값으로 덮기 (4~5단계)
+bool ALB_PlayerState::RestoreSavedProgress()
+{
+	if (!CanUseLocalSave())
+		return false;
+
+	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+	if (!Save || !Save->HasCurrentCharacter())
+		return false;
+
+	const FLB_CharacterProgress Progress = Save->GetCurrentCharacter().Progress;
+	if (!Progress.bSaved)
+		return false;
+
+	if (AttributeSet)
+	{
+		if (Progress.MaxExp > 0.f)
+			AttributeSet->SetMaxExp(Progress.MaxExp);
+
+		AttributeSet->SetExp(Progress.Exp);
+		AttributeSet->SetGold(Progress.Gold);
+	}
+
+	if (InventoryComponent)
+		InventoryComponent->ImportSaveData(Progress.Inventory);
+
+	// 퀵슬롯은 배운 스킬인지 확인하므로 스킬 다음에 되돌린다
+	if (SkillComponent)
+		SkillComponent->ImportSaveData(Progress.Skills, Progress.SkillPoints);
+
+	if (QuickSlotComponent)
+		QuickSlotComponent->ImportSaveData(Progress.QuickSkills, Progress.QuickItems);
+
+	return true;
 }
 
 void ALB_PlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
