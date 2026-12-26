@@ -48,6 +48,24 @@ void ALB_PlayerController::CloseSkillStat()
 	RefreshUIInputMode();
 }
 
+void ALB_PlayerController::ToggleGameMenu()
+{
+	if (!IsLocalController() || !HUDWidget)
+		return;
+
+	HUDWidget->SetGameMenuVisible(!HUDWidget->IsGameMenuVisible());
+	RefreshUIInputMode();
+}
+
+void ALB_PlayerController::CloseGameMenu()
+{
+	if (!HUDWidget || !HUDWidget->IsGameMenuVisible())
+		return;
+
+	HUDWidget->SetGameMenuVisible(false);
+	RefreshUIInputMode();
+}
+
 class ULB_DMGFontManager* ALB_PlayerController::Get_DMGFontMgr() const
 {
 	return DamageNumberManager;
@@ -173,6 +191,10 @@ void ALB_PlayerController::BeginPlay()
 	BindHUD();
 	RefreshTeamHUD();
 	TryBindDungeonGameState();
+
+	// HUD가 BeginPlay 전(OnPossess)에 만들어진 경우에도 커서/클릭 모드를 확실히 맞춘다
+	if (HUDWidget)
+		RefreshUIInputMode();
 }
 
 void ALB_PlayerController::OnRep_PlayerState()
@@ -482,6 +504,8 @@ void ALB_PlayerController::InitUI()
 		if (ULB_ChatPanel* Chat = HUDWidget->GetChatPanel())
 			Chat->OnInputToggled.AddUniqueDynamic(this, &ALB_PlayerController::HandleChatInputToggled);
 
+		// 메인 메뉴에서 넘어오면 커서 숨김 + 게임 전용 입력 상태라 HUD 버튼을 누를 수 없다
+		RefreshUIInputMode();
 	}
 }
 
@@ -757,6 +781,7 @@ void ALB_PlayerController::RefreshUIInputMode()
 {
 	const bool bAnyOpen = HUDWidget && (HUDWidget->IsInventoryVisible()
 								 || HUDWidget->IsSkillStatVisible()
+								 || HUDWidget->IsGameMenuVisible()
 								 || HUDWidget->IsChatInputOpen());
 
 	// 커서 항상 표시 + 화면 위젯 클릭 항상 가능

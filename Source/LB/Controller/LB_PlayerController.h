@@ -30,6 +30,10 @@ public:
 	void CloseInventory();
 	void CloseSkillStat();
 
+	// 우측 상단 메뉴 버튼 / 메뉴 창 닫기 버튼에서 호출
+	void ToggleGameMenu();
+	void CloseGameMenu();
+
 	UFUNCTION(BlueprintCallable, Category = "LB|Component")
 	ULB_ChatComponent* Get_ChatComponent() const { return ChatComponent; }
 	
