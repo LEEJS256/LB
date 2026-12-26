@@ -53,6 +53,47 @@ bool ALB_MonsterBase::IsDead() const
 	return AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(TAG_State_Death);
 }
 
+namespace LBMonsterAwareness
+{
+	// 비유한 값은 기본값, 음수는 0
+	static float SanitizeNonNegative(float Value, float DefaultValue)
+	{
+		if (!FMath::IsFinite(Value))
+		{
+			return DefaultValue;
+		}
+		return FMath::Max(0.f, Value);
+	}
+
+	// 각 성분을 보정한 뒤 X(Min) <= Y(Max)가 되도록 정렬
+	static FVector2D SanitizeRange(const FVector2D& Value, const FVector2D& DefaultValue)
+	{
+		const float A = SanitizeNonNegative(Value.X, DefaultValue.X);
+		const float B = SanitizeNonNegative(Value.Y, DefaultValue.Y);
+		return FVector2D(FMath::Min(A, B), FMath::Max(A, B));
+	}
+}
+
+FLB_MonsterAwarenessSettings ALB_MonsterBase::GetAwarenessSettings() const
+{
+	const FLB_MonsterAwarenessSettings Defaults;
+	if (!MonsterData)
+	{
+		return Defaults;
+	}
+
+	// 원본 DA는 변경하지 않고 사본만 정규화
+	const FLB_MonsterAwarenessSettings& Source = MonsterData->Awareness;
+	FLB_MonsterAwarenessSettings Result;
+	Result.SightRadius = LBMonsterAwareness::SanitizeNonNegative(Source.SightRadius, Defaults.SightRadius);
+	Result.AllyRadius = LBMonsterAwareness::SanitizeNonNegative(Source.AllyRadius, Defaults.AllyRadius);
+	Result.WanderRadius = LBMonsterAwareness::SanitizeNonNegative(Source.WanderRadius, Defaults.WanderRadius);
+	Result.DirectDelay = LBMonsterAwareness::SanitizeRange(Source.DirectDelay, Defaults.DirectDelay);
+	Result.RelayDelay = LBMonsterAwareness::SanitizeRange(Source.RelayDelay, Defaults.RelayDelay);
+	Result.IdleDuration = LBMonsterAwareness::SanitizeRange(Source.IdleDuration, Defaults.IdleDuration);
+	return Result;
+}
+
 // Called when the game starts or when spawned
 void ALB_MonsterBase::BeginPlay()
 {
