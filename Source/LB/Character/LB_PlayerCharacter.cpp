@@ -114,6 +114,10 @@ void ALB_PlayerCharacter::GiveDefaultWeapon()
 	if (Inv->ReattachEquippedWeapon())
 		return;
 
+	// 세이브에서 이어한 캐릭터가 맨손이면 무기를 벗어 둔 상태로 저장한 것이므로 기본 무기를 주지 않는다
+	if (PS->IsProgressRestored())
+		return;
+
 	// PlayerState는 리스폰해도 유지되니까 인벤에 이미 있으면 AddItem 생략
 	FGuid Id;
 	if (!Inv->FindFirstEntryByCode(DefaultWeaponItemCode, Id))
