@@ -3,7 +3,14 @@
 
 #include "Utility/Save/LB_CharacterSaveGame.h"
 #include "Utility/Save/LB_SaveIndexGame.h"
+#include "Component/LB_InventoryComponent.h"
+#include "Component/LB_QuickSlotComponent.h"
+#include "Component/LB_SkillComponent.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
+#include "GAS/Attribute/LB_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
+#include "PlayerState/LB_PlayerState.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLBSave, Log, All);
@@ -226,20 +233,70 @@ bool ULB_SaveSubsystem::SelectCharacter(int32 SlotIndex)
 
 bool ULB_SaveSubsystem::SaveCurrentCharacter()
 {
-	if (!Index || !HasCurrentCharacter())
+	return SaveCurrentCharacterToSlot(CurrentSlotIndex);
+}
+
+bool ULB_SaveSubsystem::SaveCurrentCharacterToSlot(int32 SlotIndex)
+{
+	if (!Index || !HasCurrentCharacter() || !IsValidSlotIndex(SlotIndex))
 		return false;
 
-	// TODO(저장 확장): 레벨·인벤토리·스킬 등을 PlayerState에서 모아서 CurrentCharacter에 채운다
-	CurrentCharacter.LastPlayed = FDateTime::UtcNow();
+	FLB_CharacterSaveData Data = CurrentCharacter;
+	CollectProgress(Data);
+	Data.LastPlayed = FDateTime::UtcNow();
 
-	if (!WriteSlot(CurrentSlotIndex, CurrentCharacter))
+	if (!WriteSlot(SlotIndex, Data))
 		return false;
 
-	Index->Slots[CurrentSlotIndex] = MakeSummary(CurrentCharacter);
-	return SaveIndex();
+	Index->Slots[SlotIndex] = MakeSummary(Data);
+	if (!SaveIndex())
+		return false;
+
+	CurrentCharacter = Data;
+	CurrentSlotIndex = SlotIndex;
+
+	UE_LOG(LogLBSave, Log, TEXT("캐릭터 저장: 슬롯 %d, %s"), SlotIndex, *Data.CharacterName);
+	return true;
 }
 
 // ---- 내부 ----
+
+void ULB_SaveSubsystem::CollectProgress(FLB_CharacterSaveData& Data) const
+{
+	// 메뉴 맵처럼 ALB_PlayerState가 없으면 기존 값 유지
+	const APlayerController* PC = GetGameInstance()->GetFirstLocalPlayerController();
+	const ALB_PlayerState* PS = PC ? PC->GetPlayerState<ALB_PlayerState>() : nullptr;
+	const ULB_AttributeSet* Attributes = PS ? PS->GetAttributeSet() : nullptr;
+	if (!Attributes)
+		return;
+
+	// 초기화 전에 모으면 빈 인벤토리로 덮어쓰게 된다.
+	// TODO(멀티): 참가자는 자기 세이브가 아니라 기본값으로 플레이하므로, 세이브를 서버로 보내는 기능이 생기기 전까지 모으지 않는다.
+	if (!PS->HasAuthority() || !PS->IsStartupApplied())
+		return;
+
+	// 장비·버프로 더해진 값이 저장되지 않게 Base 값을 쓴다
+	Data.Level = FMath::Max(1, FMath::RoundToInt32(Attributes->Level.GetBaseValue()));
+
+	FLB_CharacterProgress& Progress = Data.Progress;
+	Progress.Exp = Attributes->Exp.GetBaseValue();
+	Progress.MaxExp = Attributes->MaxExp.GetBaseValue();
+	Progress.Gold = Attributes->Gold.GetBaseValue();
+
+	if (const ULB_InventoryComponent* Inventory = PS->Get_InventoryComponent())
+		Inventory->ExportSaveData(Progress.Inventory);
+
+	if (const ULB_SkillComponent* Skills = PS->Get_SkillComponent())
+	{
+		Progress.Skills = Skills->GetLearnedSkills();
+		Progress.SkillPoints = Skills->GetSkillPoints();
+	}
+
+	if (const ULB_QuickSlotComponent* QuickSlots = PS->Get_QuickSlotComponent())
+		QuickSlots->ExportSaveData(Progress.QuickSkills, Progress.QuickItems);
+
+	Progress.bSaved = true;
+}
 
 FString ULB_SaveSubsystem::GetSlotName(int32 SlotIndex)
 {
@@ -396,9 +453,9 @@ bool ULB_SaveSubsystem::MigrateSlot(ULB_CharacterSaveGame& SaveGame)
 	if (SaveGame.SaveVersion > CurrentSaveVersion)
 		return false;
 
-	// 버전별로 한 단계씩 올린다. 예)
-	// if (SaveGame.SaveVersion < 2) { 인벤토리 비어 있으면 시작 아이템 지급; SaveGame.SaveVersion = 2; }
-	// if (SaveGame.SaveVersion < 3) { 메타휴먼 외형 기본값 채우기;           SaveGame.SaveVersion = 3; }
+	// 버전별로 한 단계씩 올린다.
+	// 1 → 2: Progress 추가. 옛 파일은 Progress.bSaved가 false라 PlayerState가 시작 아이템을 준다 (따로 바꿀 값 없음)
+	// 예) if (SaveGame.SaveVersion < 3) { 새 값 채우기; SaveGame.SaveVersion = 3; }
 
 	SaveGame.SaveVersion = CurrentSaveVersion;
 	return true;

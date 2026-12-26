@@ -15,7 +15,7 @@ class ULB_CharacterSaveGame;
  * - 파일: 목록 세이브 LB_Index 1개 + 캐릭터 슬롯 LB_Char_0 ~ LB_Char_3
  * - 이름 중복 확인은 지금은 내 세이브 기준(IsNameTaken). 서버 저장으로 바꿀 때 이 클래스 안만 바꾼다.
  * - 삭제한 캐릭터의 이름은 목록에서 빠지므로 바로 다시 쓸 수 있다.
- * - 멀티: 각자 자기 PC에 자기 캐릭터를 저장한다 (참가자 데이터 전달은 다음 단계).
+ * - 멀티: 각자 자기 PC에 자기 캐릭터를 저장한다. 참가자의 진행값은 아직 서버로 전달하지 않으므로 갱신하지 않는다.
  */
 UCLASS()
 class LB_API ULB_SaveSubsystem : public UGameInstanceSubsystem
@@ -24,7 +24,7 @@ class LB_API ULB_SaveSubsystem : public UGameInstanceSubsystem
 
 public:
 	static constexpr int32 MaxSlots = 4;
-	static constexpr int32 CurrentSaveVersion = 1;
+	static constexpr int32 CurrentSaveVersion = 2;
 	static constexpr int32 MinNameLength = 2;
 	static constexpr int32 MaxNameLength = 12;
 
@@ -84,6 +84,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LB|Save")
 	bool SaveCurrentCharacter();
 
+	/**
+	 * 현재 캐릭터를 고른 슬롯에 저장하고, 그 슬롯을 현재 슬롯으로 삼는다 (게임 메뉴의 세이브).
+	 * 원래 슬롯은 마지막 저장 상태로 남는다. 다른 캐릭터가 있던 슬롯이면 덮어써서 사라진다 (확인은 UI에서).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "LB|Save")
+	bool SaveCurrentCharacterToSlot(int32 SlotIndex);
+
 private:
 	static FString GetSlotName(int32 SlotIndex);
 	static FString NormalizeName(const FString& InName);
@@ -98,6 +105,9 @@ private:
 	/** 슬롯 파일을 읽어 버전을 맞춘다. 실패하면 nullptr */
 	ULB_CharacterSaveGame* LoadSlot(int32 SlotIndex) const;
 	bool WriteSlot(int32 SlotIndex, const FLB_CharacterSaveData& Data);
+
+	/** 내 PlayerState의 현재 진행값을 Data에 모은다. 모을 수 없는 상황이면 기존 값을 그대로 둔다 */
+	void CollectProgress(FLB_CharacterSaveData& Data) const;
 
 	/** 옛 버전 데이터를 현재 버전으로 올린다. 지금 버전보다 높으면 false */
 	static bool MigrateSlot(ULB_CharacterSaveGame& SaveGame);
