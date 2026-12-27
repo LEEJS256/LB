@@ -2,6 +2,8 @@
 #include "Data/LB_DA_ItemInfo.h"
 #include "Subsystem/LB_GISubsystem_Data.h"
 #include "AbilitySystemComponent.h"
+#include "Abilities/GameplayAbility.h"
+#include "GameplayEffect.h"
 #include "LB_InventoryComponent.h"
 #include "LB_SkillComponent.h"
 #include "Data/LB_DA_SkillInfo.h"
@@ -205,6 +207,48 @@ FLB_QuickSlotEntry ULB_QuickSlotComponent::GetEntry(ELB_QuickSlotType Type, int3
 	return Slots.IsValidIndex(Index) ? Slots[Index] : FLB_QuickSlotEntry();
 }
 
+bool ULB_QuickSlotComponent::GetSkillCooldown(int32 Index, float& OutRemaining, float& OutDuration) const
+{
+	OutRemaining = 0.f;
+	OutDuration = 0.f;
+
+	const UGameplayAbility* Ability = GetSkillAbilityCDO(Index);
+	const UGameplayEffect* CooldownGE = Ability ? Ability->GetCooldownGameplayEffect() : nullptr;
+	const UAbilitySystemComponent* ASC = GetASC();
+	if (!CooldownGE || !ASC)
+		return false;
+
+	const FGameplayTagContainer& CooldownTags = CooldownGE->GetGrantedTags();
+	if (CooldownTags.IsEmpty())
+		return false;
+
+	// 같은 태그의 쿨타임이 여러 개면 가장 오래 남은 것 기준 (GAS의 쿨타임 검사와 같은 결과)
+	const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(CooldownTags);
+	for (const TPair<float, float>& Time : ASC->GetActiveEffectsTimeRemainingAndDuration(Query))
+	{
+		if (Time.Key > OutRemaining)
+		{
+			OutRemaining = Time.Key;
+			OutDuration = Time.Value;
+		}
+	}
+	return OutRemaining > 0.f && OutDuration > 0.f;
+}
+
+bool ULB_QuickSlotComponent::CanAffordSkill(int32 Index) const
+{
+	const UGameplayAbility* Ability = GetSkillAbilityCDO(Index);
+	const UGameplayEffect* CostGE = Ability ? Ability->GetCostGameplayEffect() : nullptr;
+	UAbilitySystemComponent* ASC = GetASC();
+	if (!CostGE || !ASC)
+		return true;
+
+	// 실제 발동과 같은 스킬 레벨로 검사
+	const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(Ability->GetClass());
+	const float Level = Spec ? static_cast<float>(Spec->Level) : 1.f;
+	return ASC->CanApplyAttributeModifiers(CostGE, Level, ASC->MakeEffectContext());
+}
+
 void ULB_QuickSlotComponent::RefreshItemSlots()
 {
 	for (int32 i = 0; i < ItemSlots.Num(); ++i)
@@ -308,6 +352,15 @@ const ULB_DA_SkillInfo* ULB_QuickSlotComponent::GetSkillInfo(FName SkillCode) co
 {
 	const ULB_GISubsystem_Data* Data = ULB_GISubsystem_Data::Get_Subsystem_Data(this);
 	return Data ? Data->GetSkillInfo(SkillCode) : nullptr;
+}
+
+const UGameplayAbility* ULB_QuickSlotComponent::GetSkillAbilityCDO(int32 Index) const
+{
+	if (!SkillSlots.IsValidIndex(Index) || SkillSlots[Index].SkillCode.IsNone())
+		return nullptr;
+
+	const ULB_DA_SkillInfo* Info = GetSkillInfo(SkillSlots[Index].SkillCode);
+	return Info && Info->AbilityClass ? Info->AbilityClass->GetDefaultObject<UGameplayAbility>() : nullptr;
 }
 
 UAbilitySystemComponent* ULB_QuickSlotComponent::GetASC() const

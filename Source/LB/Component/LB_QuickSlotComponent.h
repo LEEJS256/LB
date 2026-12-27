@@ -6,6 +6,7 @@
 #include "LB_QuickSlotComponent.generated.h"
 
 class UAbilitySystemComponent;
+class UGameplayAbility;
 class ULB_DA_ItemInfo;
 class ULB_DA_SkillInfo;
 class ULB_SkillComponent;
@@ -95,14 +96,14 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="LB|QuickSlot")
 	void UseItemSlot(int32 Index);
-	// 스킬 칸의 쿨타임 (GA의 Cooldown GE 기준). 쿨타임 중이면 true
-	// UFUNCTION(BlueprintPure, Category="LB|QuickSlot")
-	// bool GetSkillCooldown(int32 Index, float& OutRemaining, float& OutDuration) const;
- //
-	// // 스킬 칸에 등록된 GA (아이콘/이름/설명 조회용). ASC에 아직 부여 전이면 nullptr
-	// const ULB_GA_Base* GetSkillAbility(int32 Index) const;
-	//
-	
+
+	// 스킬 칸의 쿨타임 (GA의 Cooldown GE가 부여하는 태그 기준). 쿨타임 중이면 true
+	UFUNCTION(BlueprintPure, Category="LB|QuickSlot")
+	bool GetSkillCooldown(int32 Index, float& OutRemaining, float& OutDuration) const;
+
+	// 스킬 칸의 코스트(GA의 Cost GE)를 지금 낼 수 있는지. 빈 칸이거나 코스트가 없으면 true
+	UFUNCTION(BlueprintPure, Category="LB|QuickSlot")
+	bool CanAffordSkill(int32 Index) const;
 
 	UFUNCTION(BlueprintPure, Category="LB|QuickSlot")
 	FLB_QuickSlotEntry GetEntry(ELB_QuickSlotType Type, int32 Index) const;
@@ -164,4 +165,7 @@ private:
 	ULB_SkillComponent* GetSkillComp() const;
 	const ULB_DA_SkillInfo* GetSkillInfo(FName SkillCode) const;
 	UAbilitySystemComponent* GetASC() const;
+
+	// 스킬 칸에 등록된 GA의 CDO (Cooldown/Cost GE 조회용). 빈 칸이면 nullptr
+	const UGameplayAbility* GetSkillAbilityCDO(int32 Index) const;
 };
