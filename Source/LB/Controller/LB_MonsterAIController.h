@@ -13,6 +13,8 @@ class UStateTreeAIComponent;
 class ALB_MonsterBase;
 class ALB_GameMode;
 class APawn;
+class ULB_AttributeSet;
+struct FGameplayEffectContextHandle;
 
 // 몬스터 전투 참여 단계. Passive(평상시) → Alert(발견 후 반응 대기) → Engaged(전투 참여)
 UENUM(BlueprintType)
@@ -103,6 +105,13 @@ private:
 	void UnbindDeathTagEvent();
 	void OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount);
 
+	// 서버 전용. 몬스터 AttributeSet의 OnSurvivingDamage 구독. 같은 Set 중복 구독은 무시, 다른 Set이면 이전 구독 해제
+	void BindSurvivingDamageEvent(ULB_AttributeSet* AttributeSet);
+	void UnbindSurvivingDamageEvent();
+
+	// 생존 피해의 원시전자를 플레이어 Pawn으로 해석해 Damage 인식 입력으로 전달. 투사체 자체는 타깃으로 삼지 않음
+	void HandleSurvivingDamage(const FGameplayEffectContextHandle& Context);
+
 	// 사망 정리. 이동 정지, Target 해제, 근접 공격 Spec 취소, Hitbox 강제 종료를 멱등 수행
 	// Dead 상태 선택은 StateTree에 맡기므로 Logic은 정지하지 않음
 	void HandleMonsterDeath();
@@ -145,6 +154,10 @@ private:
 	// 사망 태그를 구독 중인 ASC와 핸들
 	TWeakObjectPtr<UAbilitySystemComponent> DeathTagBoundASC;
 	FDelegateHandle DeathTagHandle;
+
+	// 생존 피해를 구독 중인 AttributeSet과 핸들
+	TWeakObjectPtr<ULB_AttributeSet> SurvivingDamageBoundSet;
+	FDelegateHandle SurvivingDamageHandle;
 
 	FTimerHandle StartRetryHandle;
 	int32 StartRetryCount = 0;

@@ -40,6 +40,7 @@ void ALB_MonsterAIController::BeginPlay()
 void ALB_MonsterAIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindDeathTagEvent();
+	UnbindSurvivingDamageEvent();
 	StopCombatLogic(TEXT("Controller EndPlay"));
 	ResetAwarenessLifecycle();
 
@@ -50,6 +51,7 @@ void ALB_MonsterAIController::OnPossess(APawn* InPawn)
 {
 	// 재Possess 시 이전 Pawn ASC 구독과 예약 시작 해제
 	UnbindDeathTagEvent();
+	UnbindSurvivingDamageEvent();
 	GetWorldTimerManager().ClearTimer(StartRetryHandle);
 	// 교체 시 이전 Pawn의 인식 상태와 배회 원점 폐기
 	ResetAwarenessLifecycle();
@@ -63,6 +65,7 @@ void ALB_MonsterAIController::OnPossess(APawn* InPawn)
 void ALB_MonsterAIController::OnUnPossess()
 {
 	UnbindDeathTagEvent();
+	UnbindSurvivingDamageEvent();
 	StopCombatLogic(TEXT("UnPossess"));
 	ResetAwarenessLifecycle();
 	// 다음 Possess에서 다시 시작할 수 있도록 초기화
@@ -103,6 +106,9 @@ void ALB_MonsterAIController::TryStartCombatLogic()
 
 	// ASC 준비 이후 구독. 이미 사망한 경우도 같은 정리 경로 사용
 	BindDeathTagEvent(Monster->GetAbilitySystemComponent());
+
+	// 생존 피해 구독도 같은 준비 시점에 연결. 이미 사망이면 HandleMonsterDeath에서 해제된다
+	BindSurvivingDamageEvent(Monster->GetAttributeSet());
 
 	if (Monster->IsDead())
 	{
@@ -628,6 +634,80 @@ void ALB_MonsterAIController::UnbindDeathTagEvent()
 	DeathTagBoundASC.Reset();
 }
 
+void ALB_MonsterAIController::BindSurvivingDamageEvent(ULB_AttributeSet* AttributeSet)
+{
+	if (!HasAuthority() || !AttributeSet)
+	{
+		return;
+	}
+
+	if (SurvivingDamageBoundSet.Get() == AttributeSet && SurvivingDamageHandle.IsValid())
+	{
+		return;
+	}
+
+	UnbindSurvivingDamageEvent();
+
+	SurvivingDamageHandle = AttributeSet->OnSurvivingDamage.AddUObject(this, &ThisClass::HandleSurvivingDamage);
+	SurvivingDamageBoundSet = AttributeSet;
+}
+
+void ALB_MonsterAIController::UnbindSurvivingDamageEvent()
+{
+	if (ULB_AttributeSet* AttributeSet = SurvivingDamageBoundSet.Get())
+	{
+		if (SurvivingDamageHandle.IsValid())
+		{
+			AttributeSet->OnSurvivingDamage.Remove(SurvivingDamageHandle);
+		}
+	}
+
+	SurvivingDamageHandle.Reset();
+	SurvivingDamageBoundSet.Reset();
+}
+
+void ALB_MonsterAIController::HandleSurvivingDamage(const FGameplayEffectContextHandle& Context)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// 원시전자만 사용. EffectCauser(투사체 등)는 타깃 후보로 삼지 않는다
+	APawn* Attacker = nullptr;
+
+	// 1) 원시전자 ASC의 Avatar Pawn
+	if (const UAbilitySystemComponent* InstigatorASC = Context.GetOriginalInstigatorAbilitySystemComponent())
+	{
+		Attacker = Cast<APawn>(InstigatorASC->GetAvatarActor());
+	}
+
+	AActor* OriginalInstigator = Context.GetOriginalInstigator();
+
+	// 2) 원시전자 PlayerState의 현재 Pawn
+	if (!Attacker)
+	{
+		if (const APlayerState* InstigatorPS = Cast<APlayerState>(OriginalInstigator))
+		{
+			Attacker = InstigatorPS->GetPawn();
+		}
+	}
+
+	// 3) 직접 Pawn
+	if (!Attacker)
+	{
+		Attacker = Cast<APawn>(OriginalInstigator);
+	}
+
+	if (!Attacker || Attacker == GetPawn())
+	{
+		return;
+	}
+
+	// 플레이어·같은 방·생존 검증은 TryAlert가 수행한다
+	TryAlert(Attacker, ELB_AwarenessSource::Damage);
+}
+
 void ALB_MonsterAIController::OnDeathTagChanged(const FGameplayTag Tag, int32 NewCount)
 {
 	if (NewCount > 0)
@@ -645,6 +725,8 @@ void ALB_MonsterAIController::HandleMonsterDeath()
 
 	StopMovement();
 	ResetAwareness();
+	// 사망 후 피해 인식 입력 차단
+	UnbindSurvivingDamageEvent();
 
 	ALB_MeleeMonster* MeleeMonster = Cast<ALB_MeleeMonster>(GetPawn());
 	if (!MeleeMonster)

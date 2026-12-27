@@ -15,6 +15,9 @@ GAMEPLAYATTRIBUTE_VALUE_GETTER(PropertyName) \
 GAMEPLAYATTRIBUTE_VALUE_SETTER(PropertyName) \
 GAMEPLAYATTRIBUTE_VALUE_INITTER(PropertyName)
 
+// 서버에서 양수 피해로 Health가 실제 감소하고 살아남았을 때 원본 피해 Context로 한 번 발행
+DECLARE_MULTICAST_DELEGATE_OneParam(FLB_OnSurvivingDamage, const FGameplayEffectContextHandle& /*Context*/);
+
 UCLASS()
 class LB_API ULB_AttributeSet : public UAttributeSet
 {
@@ -121,6 +124,9 @@ public:
 	// );
 	//
 	// FOnDamageTaken OnDamageTaken;
+
+	// 서버 전용. 생존 피해 알림(HitReact 값과 무관). 사망·무적·0 이하 피해·Health 미감소는 발행하지 않음
+	FLB_OnSurvivingDamage OnSurvivingDamage;
 #pragma  endregion
 
 protected:
