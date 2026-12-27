@@ -1,10 +1,17 @@
 // LB_PlayerState.cpp
 #include "LB_PlayerState.h"
 #include "AbilitySystemComponent.h"
+#include "Component/LB_AppearanceComponent.h"
 #include "Component/LB_InventoryComponent.h"
 #include "Component/LB_QuickSlotComponent.h"
 #include "Component/LB_SkillComponent.h"
+#include "Component/LB_ReviveComponent.h"
+#include "Data/LB_DA_ClassInfo.h"
 #include "Data/LB_PlayerDataAsset.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
+#include "Subsystem/LB_SaveSubsystem.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
@@ -22,6 +29,9 @@ ALB_PlayerState::ALB_PlayerState()
 
 	SkillComponent = CreateDefaultSubobject<ULB_SkillComponent>(TEXT("SkillComponent"));
 	SkillComponent->SetIsReplicated(true);
+
+	ReviveComponent = CreateDefaultSubobject<ULB_ReviveComponent>(TEXT("ReviveComponent"));
+	ReviveComponent->SetIsReplicated(true);
 
 	// 같은 액터의 서브오브젝트라 ASC에 자동 등록됨
 	AttributeSet = CreateDefaultSubobject<ULB_AttributeSet>(TEXT("AttributeSet"));
@@ -86,7 +96,7 @@ void ALB_PlayerState::InitializePlayerDA()
 	if (!HasAuthority() || bStartupApplied || !AbilitySystemComponent)
 		return;
 
-	const ULB_PlayerDataAsset* PlayerDA = CharacterData.LoadSynchronous();
+	const ULB_PlayerDataAsset* PlayerDA = ResolvePlayerData();
 	if (!PlayerDA)
 		return;
 
@@ -94,14 +104,168 @@ void ALB_PlayerState::InitializePlayerDA()
 
 	GrantDefaultGA(PlayerDA);
 	ApplyDefaultAttributes(PlayerDA);
-	GrantDefaultItems(PlayerDA);
 
 	if (SkillComponent)
 	{
 		SkillComponent->InitAvailableSkills(PlayerDA->AvailableSkills);
 	}
+
+	// 저장된 진행값이 있으면 그걸로 시작하고, 없을 때(새 캐릭터, 옛 세이브)만 시작 아이템을 준다
+	bProgressRestored = RestoreSavedProgress();
+	if (!bProgressRestored)
+		GrantDefaultItems(PlayerDA);
+
+	// DA의 기본 이름(Player_Name) 위에 세이브 캐릭터 이름을 덮는다
+	ApplySavedCharacterInfo();
 }
 
+bool ALB_PlayerState::CanUseLocalSave() const
+{
+	// 세이브는 각자 PC의 GameInstance에 있다.
+	// 서버에서 읽을 수 있는 건 서버 PC 주인(호스트) 것뿐이라, 참가자는 다음 단계(RPC로 전달)까지 기본값을 쓴다.
+	if (!HasAuthority())
+		return false;
+
+	const APlayerController* PC = GetPlayerController();
+	return PC && PC->IsLocalController();
+}
+
+const ULB_PlayerDataAsset* ALB_PlayerState::ResolvePlayerData() const
+{
+	if (CanUseLocalSave() && ClassRegistry)
+	{
+		const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+		if (Save && Save->HasCurrentCharacter())
+		{
+			const FGameplayTag ClassTag = Save->GetCurrentCharacter().ClassTag;
+			const ULB_DA_ClassInfo* ClassInfo = ClassRegistry->FindClassOrDefault(ClassTag);
+
+			if (const ULB_PlayerDataAsset* ClassDA = ClassInfo ? ClassInfo->PlayerData.LoadSynchronous() : nullptr)
+				return ClassDA;
+
+			UE_LOG(LogTemp, Warning, TEXT("[PS] 유형 %s의 PlayerData가 비어 있음 - CharacterData 사용"), *ClassTag.ToString());
+		}
+	}
+
+	return CharacterData.LoadSynchronous();
+}
+
+void ALB_PlayerState::ApplySavedCharacterInfo()
+{
+	if (!CanUseLocalSave())
+		return;
+
+	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+	if (!Save || !Save->HasCurrentCharacter())
+		return;
+
+	const FLB_CharacterSaveData Current = Save->GetCurrentCharacter();
+	RequestSetAppearance(Current.Appearance);
+
+	// 진행값이 없는 새 캐릭터는 1레벨로 저장되므로, DA 시작 레벨보다 높을 때만 덮는다
+	if (AttributeSet && (bProgressRestored || Current.Level > AttributeSet->GetLevel()))
+		AttributeSet->SetLevel(Current.Level);
+
+	if (Current.CharacterName.IsEmpty())
+		return;
+
+	SetPlayerName(Current.CharacterName);
+
+	if (AttributeSet)
+		AttributeSet->Set_PlayerName(FName(*Current.CharacterName));
+}
+
+bool ALB_PlayerState::RestoreSavedProgress()
+{
+	if (!CanUseLocalSave())
+		return false;
+
+	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+	if (!Save || !Save->HasCurrentCharacter())
+		return false;
+
+	const FLB_CharacterProgress Progress = Save->GetCurrentCharacter().Progress;
+	if (!Progress.bSaved)
+		return false;
+
+	if (AttributeSet)
+	{
+		if (Progress.MaxExp > 0.f)
+			AttributeSet->SetMaxExp(Progress.MaxExp);
+
+		AttributeSet->SetExp(Progress.Exp);
+		AttributeSet->SetGold(Progress.Gold);
+	}
+
+	if (InventoryComponent)
+		InventoryComponent->ImportSaveData(Progress.Inventory);
+
+	// 퀵슬롯은 배운 스킬인지 확인하므로 스킬 다음에 되돌린다
+	if (SkillComponent)
+		SkillComponent->ImportSaveData(Progress.Skills, Progress.SkillPoints);
+
+	if (QuickSlotComponent)
+		QuickSlotComponent->ImportSaveData(Progress.QuickSkills, Progress.QuickItems);
+
+	return true;
+}
+
+void ALB_PlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ALB_PlayerState, Appearance);
+}
+
+void ALB_PlayerState::ClientInitialize(AController* C)
+{
+	Super::ClientInitialize(C);
+
+	// 호스트/싱글은 ApplySavedCharacterInfo에서 처리
+	if (HasAuthority())
+		return;
+
+	const ULB_SaveSubsystem* Save = ULB_SaveSubsystem::Get(this);
+	if (Save && Save->HasCurrentCharacter())
+		RequestSetAppearance(Save->GetCurrentCharacter().Appearance);
+}
+
+void ALB_PlayerState::RequestSetAppearance(const FLB_AppearanceData& NewAppearance)
+{
+	if (!HasAuthority())
+	{
+		ServerSetAppearance(NewAppearance);
+		return;
+	}
+
+	Appearance = NewAppearance;
+	PushAppearanceToPawn();
+}
+
+void ALB_PlayerState::ServerSetAppearance_Implementation(const FLB_AppearanceData& NewAppearance)
+{
+	// 수치 범위는 적용할 때 AppearanceComponent가 맞춘다. 여기서는 비정상적으로 큰 배열만 거른다
+	constexpr int32 MaxFaceSliders = 64;
+	if (NewAppearance.FaceSliders.Num() > MaxFaceSliders)
+		return;
+
+	RequestSetAppearance(NewAppearance);
+}
+
+void ALB_PlayerState::OnRep_Appearance()
+{
+	PushAppearanceToPawn();
+}
+
+void ALB_PlayerState::PushAppearanceToPawn() const
+{
+	const APawn* OwnedPawn = GetPawn();
+	if (!OwnedPawn)
+		return;
+
+	if (ULB_AppearanceComponent* Comp = OwnedPawn->FindComponentByClass<ULB_AppearanceComponent>())
+		Comp->ApplyAppearance(Appearance);
+}
 
 void ALB_PlayerState::GrantDefaultGA(const ULB_PlayerDataAsset* Data)
 {

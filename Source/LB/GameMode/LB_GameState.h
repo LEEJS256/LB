@@ -8,6 +8,7 @@
 #include "LB_GameState.generated.h"
 
 class ALB_DungeonRoomLoader;
+class ULB_EmergencyComponent;
 class ALB_PlayerController;
 class ULevel;
 
@@ -38,7 +39,13 @@ class LB_API ALB_GameState : public AGameState
 	GENERATED_BODY()
 
 public:
+	ALB_GameState();
+
 	FLB_OnPlayerArrayChanged OnPlayerArrayChanged;
+
+	// 파티 공유 EMERGENCY 게이지 (부활 시스템)
+	UFUNCTION(BlueprintPure, Category = "LB|Revive")
+	ULB_EmergencyComponent* GetEmergencyComponent() const { return EmergencyComponent; }
 	
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void AddPlayerState(APlayerState* PlayerState) override;
@@ -109,6 +116,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_TransitionSnapshot();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "LB|Component")
+	TObjectPtr<ULB_EmergencyComponent> EmergencyComponent;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Dungeon")
 	FTransform RoomSlotATransform = FTransform::Identity;

@@ -18,6 +18,7 @@
 #include "Object/Item/LB_DropItem.h"
 #include "Data/LB_DA_ConsumableInfo.h"
 #include "Subsystem/LB_SoundSubsystem.h"
+#include "Utility/Save/LB_SaveTypes.h"
 
 // ============================================================
 // 생명주기 / 복제
@@ -501,6 +502,120 @@ void ULB_InventoryComponent::Server_UnequipToSlot_Implementation(const FLB_Equip
 void ULB_InventoryComponent::Server_SwapEquipSlots_Implementation(const FLB_EquipSlotKey& A, const FLB_EquipSlotKey& B)
 {
 	SwapEquipSlots(A, B);
+}
+
+// ============================================================
+// 세이브
+// ============================================================
+
+void ULB_InventoryComponent::ExportSaveData(FLB_InventorySaveData& Out) const
+{
+	Out = FLB_InventorySaveData();
+	Out.UnlockedSlots = CurrentSlots;
+
+	for (int32 i = 0; i < InventoryItems.Num(); ++i)
+	{
+		const FLB_ItemEntry& Entry = InventoryItems[i];
+		if (Entry.ItemCode.IsNone() || Entry.StackCount <= 0)
+			continue;
+
+		FLB_SavedItem& Saved = Out.Items.AddDefaulted_GetRef();
+		Saved.SlotIndex = i;
+		Saved.ItemCode = Entry.ItemCode;
+		Saved.Count = Entry.StackCount;
+	}
+
+	for (const FLB_EquippedItem& Equipped : EquippedItems)
+	{
+		FLB_SavedEquip& Saved = Out.Equipped.AddDefaulted_GetRef();
+		Saved.SlotKey = Equipped.SlotKey;
+		Saved.ItemCode = Equipped.Item.ItemCode;
+	}
+}
+
+void ULB_InventoryComponent::ImportSaveData(const FLB_InventorySaveData& In)
+{
+	AActor* OwnerActor = GetOwner();
+	if (!OwnerActor || !OwnerActor->HasAuthority())
+		return;
+
+	for (const FLB_EquippedItem& Equipped : EquippedItems)
+	{
+		RemoveEquipEffects(Equipped.Item.ItemInstanceId);
+		RemoveWeaponActor(Equipped.Item);
+	}
+	EquippedItems.Reset();
+	InventoryItems.Reset();
+
+	// 저장한 뒤에 기본 칸 수를 늘렸으면 늘어난 쪽을 쓴다
+	CurrentSlots = FMath::Clamp(In.UnlockedSlots, CurrentSlots, FMath::Max(CurrentSlots, MaxSlots));
+	InventoryItems.SetNum(CurrentSlots);
+
+	// 원래 칸에 넣고, 그 칸을 못 쓰면 빈 칸에 넣는다. ItemInstanceId는 실행 중에만 쓰는 값이라 새로 만든다
+	auto PlaceItem = [this](FName ItemCode, int32 Count, int32 PreferredIndex)
+	{
+		int32 Index = PreferredIndex;
+		if (!InventoryItems.IsValidIndex(Index) || !InventoryItems[Index].ItemCode.IsNone())
+		{
+			Index = InventoryItems.IndexOfByPredicate(
+				[](const FLB_ItemEntry& E) { return E.ItemCode.IsNone(); });
+		}
+		if (Index == INDEX_NONE)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Inventory] 세이브 복원: 빈 칸이 없어 %s x%d를 넣지 못함"),
+				*ItemCode.ToString(), Count);
+			return;
+		}
+
+		FLB_ItemEntry& Entry = InventoryItems[Index];
+		Entry.ItemInstanceId = FGuid::NewGuid();
+		Entry.ItemCode = ItemCode;
+		Entry.StackCount = Count;
+		Entry.bIsEquipped = false;
+	};
+
+	for (const FLB_SavedItem& Saved : In.Items)
+	{
+		if (Saved.Count <= 0)
+			continue;
+
+		if (!GetItemInfo(Saved.ItemCode))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Inventory] 세이브 복원: 마스터 테이블에 없는 아이템 (%s)"), *Saved.ItemCode.ToString());
+			continue;
+		}
+
+		PlaceItem(Saved.ItemCode, Saved.Count, Saved.SlotIndex);
+	}
+
+	for (const FLB_SavedEquip& Saved : In.Equipped)
+	{
+		const ULB_DA_ItemInfo* Info = GetItemInfo(Saved.ItemCode);
+		if (!Info)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Inventory] 세이브 복원: 마스터 테이블에 없는 장비 (%s)"), *Saved.ItemCode.ToString());
+			continue;
+		}
+
+		// 저장한 뒤에 장비 부위 설정이 바뀌었으면 잃어버리지 않게 인벤토리에 넣는다
+		const FGameplayTag SlotTag = GetEquipSlotTag(Cast<ULB_DA_EquipInfo>(Info));
+		if (!IsValidEquipKey(Saved.SlotKey) || SlotTag != Saved.SlotKey.SlotTag || FindEquippedIndex(Saved.SlotKey) != INDEX_NONE)
+		{
+			PlaceItem(Saved.ItemCode, 1, INDEX_NONE);
+			continue;
+		}
+
+		FLB_EquippedItem Equipped;
+		Equipped.SlotKey = Saved.SlotKey;
+		Equipped.Item.ItemCode = Saved.ItemCode;
+		Equipped.Item.StackCount = 1;
+		Equipped.Item.bIsEquipped = true;
+		EquippedItems.Add(Equipped);
+
+		ApplyEquipEffects(Equipped.Item);
+	}
+
+	NotifyEquipChanged();
 }
 
 // ============================================================

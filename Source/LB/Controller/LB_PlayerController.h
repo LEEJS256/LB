@@ -30,6 +30,10 @@ public:
 	void CloseInventory();
 	void CloseSkillStat();
 
+	// 우측 상단 메뉴 버튼 / 메뉴 창 닫기 버튼에서 호출
+	void ToggleGameMenu();
+	void CloseGameMenu();
+
 	UFUNCTION(BlueprintCallable, Category = "LB|Component")
 	ULB_ChatComponent* Get_ChatComponent() const { return ChatComponent; }
 	
@@ -136,6 +140,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
 	TObjectPtr<UInputAction> CameraLookAction;
 
+	// 부활 연타 - (예: F) 쓰러졌을 때 내 게이지 / 쓰러진 아군 곁에서 돕기 (Digital, Started마다 1회)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> ReviveAction;
+
+	// 게임 메뉴 (IA_OptionMenu) - F10 / ESC
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Input")
+	TObjectPtr<UInputAction> OptionMenuAction;
+
 #pragma endregion
 
 private:
@@ -176,6 +188,8 @@ private:
 	void OnCameraOrbitStarted(const FInputActionValue& Value);
 	void OnCameraOrbitCompleted(const FInputActionValue& Value);
 	void OnCameraLook(const FInputActionValue& Value);
+	void OnRevivePressed(const FInputActionValue& Value);
+	void OnOptionMenuPressed(const FInputActionValue& Value);
 
 	void OnSkillSlot(int32 Index);
 	void OnItemSlot(int32 Index);

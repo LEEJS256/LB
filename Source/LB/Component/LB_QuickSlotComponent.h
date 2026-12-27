@@ -110,6 +110,13 @@ public:
 	// 인벤토리 수량이 바뀌면 호출해서 아이템 슬롯 UI 갱신 (인벤토리 OnRep/변경 델리게이트에서)
 	void RefreshItemSlots();
 
+	// ---- 세이브 ----
+	// 칸 순서대로 코드만 담는다 (빈 칸 = None)
+	void ExportSaveData(TArray<FName>& OutSkillCodes, TArray<FName>& OutItemCodes) const;
+
+	// 저장한 배치로 되돌린다 (서버 전용). 스킬 습득 여부를 확인하므로 스킬을 먼저 되돌린 뒤 호출할 것
+	void ImportSaveData(const TArray<FName>& InSkillCodes, const TArray<FName>& InItemCodes);
+
 	UPROPERTY(BlueprintAssignable, Category="LB|QuickSlot")
 	FLB_OnQuickSlotChanged OnSlotChanged;
 

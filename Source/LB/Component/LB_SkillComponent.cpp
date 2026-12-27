@@ -107,6 +107,33 @@ void ULB_SkillComponent::AddSkillPoints(int32 Count)
 	NotifySkillChanged();
 }
 
+void ULB_SkillComponent::ImportSaveData(const TArray<FLB_SkillEntry>& InSkills, int32 InSkillPoints)
+{
+	AActor* OwnerActor = GetOwner();
+	if (!OwnerActor || !OwnerActor->HasAuthority())
+		return;
+
+	LearnedSkills.Reset();
+	for (const FLB_SkillEntry& Saved : InSkills)
+	{
+		const ULB_DA_SkillInfo* Info = GetSkillInfo(Saved.SkillCode);
+		if (!Info || !Info->AbilityClass)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Skill] 세이브 복원 실패 (%s): 테이블에 없거나 GA 없음"), *Saved.SkillCode.ToString());
+			continue;
+		}
+		if (Saved.Level <= 0 || IsSkillLearned(Saved.SkillCode))
+			continue;
+
+		const int32 Level = FMath::Min(Saved.Level, Info->MaxLevel);
+		LearnedSkills.Emplace(Saved.SkillCode, Level);
+		GrantOrUpdateAbility(Saved.SkillCode, Info, Level);
+	}
+
+	SkillPoints = FMath::Max(0, InSkillPoints);
+	NotifySkillChanged();
+}
+
 // ============================================================
 // RPC
 // ============================================================

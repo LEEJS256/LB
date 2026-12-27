@@ -4,6 +4,7 @@
 #include "LB_PlayerCharacter.h"
 
 #include "AbilitySystemComponent.h"
+#include "Component/LB_AppearanceComponent.h"
 #include "Component/LB_BattleComponent.h"
 #include "Component/LB_GasComponent.h"
 #include "Component/LB_MeleeHitboxComponent.h"
@@ -40,6 +41,7 @@ ALB_PlayerCharacter::ALB_PlayerCharacter()
 
 	GasComp = CreateDefaultSubobject<ULB_GasComponent>(TEXT("GasComp"));
 	EquipComp = CreateDefaultSubobject<ULB_EquipComponent>(TEXT("EquipComp"));
+	AppearanceComp = CreateDefaultSubobject<ULB_AppearanceComponent>(TEXT("AppearanceComp"));
 	MeleeHitbox = CreateDefaultSubobject<ULB_MeleeHitboxComponent>(TEXT("MeleeHitbox"));
 	MeleeHitbox->SetupAttachment(GetMesh());
 
@@ -100,7 +102,8 @@ void ALB_PlayerCharacter::OnSpeedChanged(const FOnAttributeChangeData& Data)
 
 void ALB_PlayerCharacter::GiveDefaultWeapon()
 {
-	if (!HasAuthority() || DefaultWeaponItemCode.IsNone()) return;
+	if (!HasAuthority())
+		return;
 
 	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
 	ULB_InventoryComponent* Inv = PS ? PS->Get_InventoryComponent() : nullptr;
@@ -110,6 +113,14 @@ void ALB_PlayerCharacter::GiveDefaultWeapon()
 	// 장착하면 인벤토리에서 빠져서 장비창(EquippedItems)으로 가는 구조.
 	// 리스폰이면 이미 장착 중인 무기가 있으니 새 Pawn에 무기 액터만 다시 붙인다 (GE는 PS의 ASC라 유지됨)
 	if (Inv->ReattachEquippedWeapon())
+		return;
+
+	// 세이브에서 이어한 캐릭터가 맨손이면 무기를 벗어 둔 상태로 저장한 것이므로 기본 무기를 주지 않는다
+	if (PS->IsProgressRestored())
+		return;
+
+	// 기본 무기 코드가 비어 있어도 위의 재부착은 해야 하므로 여기서 검사한다
+	if (DefaultWeaponItemCode.IsNone())
 		return;
 
 	// PlayerState는 리스폰해도 유지되니까 인벤에 이미 있으면 AddItem 생략
@@ -175,6 +186,7 @@ void ALB_PlayerCharacter::PossessedBy(AController* NewController)
 	BindDeathTag(GetAbilitySystemComponent());
 	BindDelegate();
 	GiveDefaultWeapon();
+	ApplyAppearanceFromPlayerState();
 }
 
 void ALB_PlayerCharacter::OnRep_PlayerState()
@@ -184,6 +196,7 @@ void ALB_PlayerCharacter::OnRep_PlayerState()
 	BindDeathTag(GetAbilitySystemComponent());
 	BindDelegate();
 	GiveDefaultWeapon();
+	ApplyAppearanceFromPlayerState();
 }
 
 void ALB_PlayerCharacter::InitGAS()
@@ -192,6 +205,56 @@ void ALB_PlayerCharacter::InitGAS()
 	{
 		GasComp->InitFromPlayerState(PS);
 	}
+}
+
+void ALB_PlayerCharacter::ApplyAppearanceFromPlayerState()
+{
+	const ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (PS && AppearanceComp)
+		AppearanceComp->ApplyAppearance(PS->GetAppearance());
+}
+
+void ALB_PlayerCharacter::LB_Look(FName HairId, float HairLength, float Height, float ArmThickness)
+{
+#if !UE_BUILD_SHIPPING
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	FLB_AppearanceData NewAppearance = PS->GetAppearance();
+	NewAppearance.HairId = HairId;
+	NewAppearance.HairLength = HairLength;
+	NewAppearance.HeightScale = Height;
+	NewAppearance.ArmThickness = ArmThickness;
+	PS->RequestSetAppearance(NewAppearance);
+#endif
+}
+
+void ALB_PlayerCharacter::LB_HairColor(float R, float G, float B)
+{
+#if !UE_BUILD_SHIPPING
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	FLB_AppearanceData NewAppearance = PS->GetAppearance();
+	NewAppearance.bUseHairColor = true;
+	NewAppearance.HairColor = FLinearColor(R, G, B);
+	PS->RequestSetAppearance(NewAppearance);
+#endif
+}
+
+void ALB_PlayerCharacter::LB_Face(FName SliderId, float Value)
+{
+#if !UE_BUILD_SHIPPING
+	ALB_PlayerState* PS = GetPlayerState<ALB_PlayerState>();
+	if (!PS)
+		return;
+
+	FLB_AppearanceData NewAppearance = PS->GetAppearance();
+	NewAppearance.SetFaceSlider(SliderId, Value);
+	PS->RequestSetAppearance(NewAppearance);
+#endif
 }
 
 void ALB_PlayerCharacter::AddMoveInput(const FVector2D& Axis2D)

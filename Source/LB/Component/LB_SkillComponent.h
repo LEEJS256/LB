@@ -82,6 +82,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Skill")
 	void AddSkillPoints(int32 Count);
 
+	/** 세이브에 있던 스킬 레벨과 남은 SP로 되돌린다. SP를 쓰지 않고 GA까지 부여한다 */
+	void ImportSaveData(const TArray<FLB_SkillEntry>& InSkills, int32 InSkillPoints);
+
 	// ==========================================
 	// 4. RPC (UI → 서버)
 	// ==========================================
