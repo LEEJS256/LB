@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Component/LB_QuickSlotComponent.h"
 #include "UI/UI_Utility/FLB_SquareBoxStyle.h"
+#include "UI/UI_Utility/LB_QuickSlotCooldownStyle.h"
 #include "UI/UI_Utility/LB_QuickSlotTextStyle.h"
 #include "LB_QuickSlotPanel.generated.h"
 
@@ -64,6 +65,10 @@ protected:
 	/** 수량 모양/위치 — 8칸 전부에 적용 (기본: 우하단) */
 	UPROPERTY(EditAnywhere, Category="LB|QuickSlot|Style")
 	FLB_QuickSlotTextStyle CountStyle = FLB_QuickSlotTextStyle::CountDefault();
+
+	/** 스킬 4칸의 쿨타임(원형 머티리얼, 남은 초, 종료 반짝임)과 코스트 부족 표시 */
+	UPROPERTY(EditAnywhere, Category="LB|QuickSlot|Style")
+	FLB_QuickSlotCooldownStyle CooldownStyle;
 	
 private:
 	void BuildSlots(ELB_QuickSlotType Type, UHorizontalBox* Box, int32 Count, const TArray<FText>& Labels);
@@ -85,6 +90,9 @@ private:
 	// 쿨타임 갱신용: 스킬 칸만 인덱스 순서대로
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ULB_QuickSlot>> SkillSlotWidgets;
+
+	// 코스트 검사는 매 프레임 할 필요가 없어서 일정 간격으로만 한다
+	float CostCheckElapsed = 0.f;
  
 	
 };

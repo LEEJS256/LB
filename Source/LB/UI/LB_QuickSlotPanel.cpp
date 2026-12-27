@@ -12,6 +12,11 @@
 #include "UI/SlateWidget/LB_QuickSlot.h"
 #include "Utility/LB_ItemEntry.h"
 
+namespace
+{
+	constexpr float CostCheckInterval = 0.1f;
+}
+
 ULB_QuickSlotPanel::ULB_QuickSlotPanel(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -40,6 +45,25 @@ void ULB_QuickSlotPanel::NativePreConstruct()
 void ULB_QuickSlotPanel::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	CostCheckElapsed += InDeltaTime;
+	const bool bCheckCost = CostCheckElapsed >= CostCheckInterval;
+	if (bCheckCost)
+	{
+		CostCheckElapsed = 0.f;
+	}
+
+	for (ULB_QuickSlot* SkillSlot : SkillSlotWidgets)
+	{
+		if (!SkillSlot)
+			continue;
+
+		SkillSlot->UpdateCooldown();
+		if (bCheckCost)
+		{
+			SkillSlot->UpdateCostState();
+		}
+	}
 }
 
 void ULB_QuickSlotPanel::NativeConstruct()
@@ -79,10 +103,11 @@ void ULB_QuickSlotPanel::BuildSlots(ELB_QuickSlotType Type, UHorizontalBox* Box,
 		}
 
 		Slots.Add(QuickSlot);
-		// if (Type == ELB_QuickSlotType::Skill)
-		// {
-		// 	SkillSlotWidgets.Add(QuickSlot);
-		// }
+		if (Type == ELB_QuickSlotType::Skill)
+		{
+			QuickSlot->SetCooldownStyle(CooldownStyle);
+			SkillSlotWidgets.Add(QuickSlot);
+		}
 	}
 }
 
