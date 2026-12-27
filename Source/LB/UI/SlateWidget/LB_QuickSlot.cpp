@@ -5,9 +5,15 @@
 #include "Data/LB_DA_ItemInfo.h"
 #include "PaperSprite.h"
 #include "Data/LB_DA_SkillInfo.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystem/LB_GISubsystem_Data.h"
 #include "Utility/LB_NativeGameplayTag.h"
 
+namespace
+{
+	// 쿨타임이 이보다 많이 남았는데 사라졌으면(서버가 발동을 거절한 경우 등) 끝난 게 아니므로 반짝이지 않는다
+	constexpr float ReadyFlashMaxRemaining = 0.3f;
+}
 
 ULB_QuickSlot::ULB_QuickSlot(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -108,6 +114,127 @@ void ULB_QuickSlot::SetCooldownPercent(float InPercent)
 	{
 		Box->SetCooldownPercent(InPercent);
 	}
+	if (CooldownMID)
+	{
+		CooldownMID->SetScalarParameterValue(CooldownStyle.PercentParam, InPercent);
+	}
+}
+
+void ULB_QuickSlot::SetCooldownStyle(const FLB_QuickSlotCooldownStyle& InStyle)
+{
+	CooldownStyle = InStyle;
+	CooldownMID = nullptr; // 머티리얼이 바뀌었을 수 있으니 새로 만든다
+	ApplyState();
+}
+
+void ULB_QuickSlot::SetCooldownText(const FText& InText)
+{
+	CooldownText = InText;
+	if (const TSharedPtr<SLB_QuickSlot> Box = GetQuickSlotBox())
+	{
+		Box->SetCooldownText(InText);
+	}
+}
+
+void ULB_QuickSlot::UpdateCooldown()
+{
+	if (SlotType != ELB_QuickSlotType::Skill || !Component.IsValid())
+		return;
+
+	// 칸의 스킬이 바뀌었으면(등록/교환/비우기) 이전 스킬의 쿨타임 기록은 버린다
+	const FName SkillCode = Component->GetEntry(SlotType, SlotIndex).SkillCode;
+	if (SkillCode != CooldownSkillCode)
+	{
+		CooldownSkillCode = SkillCode;
+		LastCooldownRemaining = 0.f;
+	}
+
+	float Remaining = 0.f;
+	float Duration = 0.f;
+	if (Component->GetSkillCooldown(SlotIndex, Remaining, Duration))
+	{
+		LastCooldownRemaining = Remaining;
+		SetCooldownPercent(FMath::Clamp(Remaining / Duration, 0.f, 1.f));
+
+		// 1초 넘게 남으면 올림한 정수, 그 아래는 소수 첫째 자리
+		const bool bShowDecimal = Remaining <= 1.f;
+		const int32 Tenths = bShowDecimal ? FMath::CeilToInt(Remaining * 10.f) : FMath::CeilToInt(Remaining) * 10;
+		if (Tenths != ShownCooldownTenths)
+		{
+			ShownCooldownTenths = Tenths;
+			SetCooldownText(bShowDecimal && Tenths < 10
+				                ? FText::FromString(FString::Printf(TEXT("0.%d"), Tenths))
+				                : FText::AsNumber(Tenths / 10));
+		}
+		return;
+	}
+
+	if (CooldownPercent <= 0.f && ShownCooldownTenths == 0)
+		return;
+
+	// 방금 쿨타임이 끝남 (또는 칸이 바뀜)
+	const bool bFinished = LastCooldownRemaining > 0.f && LastCooldownRemaining <= ReadyFlashMaxRemaining;
+	LastCooldownRemaining = 0.f;
+	ShownCooldownTenths = 0;
+	SetCooldownPercent(0.f);
+	SetCooldownText(FText::GetEmpty());
+
+	if (!bFinished)
+		return;
+
+	if (const TSharedPtr<SLB_QuickSlot> Box = GetQuickSlotBox())
+	{
+		Box->PlayReadyFlash();
+	}
+}
+
+void ULB_QuickSlot::UpdateCostState()
+{
+	if (SlotType != ELB_QuickSlotType::Skill || !Component.IsValid())
+		return;
+
+	const bool bNewLacking = !Component->CanAffordSkill(SlotIndex);
+	if (bNewLacking == bCostLacking)
+		return;
+
+	bCostLacking = bNewLacking;
+	if (const TSharedPtr<SLB_QuickSlot> Box = GetQuickSlotBox())
+	{
+		Box->SetCostLacking(bCostLacking);
+	}
+}
+
+void ULB_QuickSlot::ApplyCooldownStyle()
+{
+	const TSharedPtr<SLB_QuickSlot> Box = GetQuickSlotBox();
+	if (!Box.IsValid())
+		return;
+
+	if (!CooldownMID && CooldownStyle.Material)
+	{
+		CooldownMID = UMaterialInstanceDynamic::Create(CooldownStyle.Material, this);
+	}
+
+	if (CooldownMID)
+	{
+		CooldownMID->SetScalarParameterValue(CooldownStyle.PercentParam, CooldownPercent);
+
+		FSlateBrush Brush;
+		Brush.SetResourceObject(CooldownMID);
+		Brush.DrawAs = ESlateBrushDrawType::Image;
+		Brush.Tiling = ESlateBrushTileType::NoTile;
+		Box->SetCooldownBrush(&Brush);
+	}
+	else
+	{
+		Box->SetCooldownBrush(nullptr);
+	}
+
+	Box->SetCooldownTextStyle(CooldownStyle.TextStyle);
+	Box->SetCooldownText(CooldownText);
+	Box->SetFlashStyle(CooldownStyle.FlashColor, CooldownStyle.FlashDuration);
+	Box->SetCostLackingTint(CooldownStyle.NotEnoughCostTint);
+	Box->SetCostLacking(bCostLacking);
 }
 
 void ULB_QuickSlot::HandleSlotChanged(ELB_QuickSlotType Type, int32 Index)
@@ -207,6 +334,7 @@ void ULB_QuickSlot::ApplyState()
 	Box->SetCountStyle(CountStyle);
 	Box->SetInfoText(InfoText);
 	Box->SetCooldownPercent(CooldownPercent);
+	ApplyCooldownStyle();
 
 	if (Icon)
 	{

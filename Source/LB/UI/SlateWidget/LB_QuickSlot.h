@@ -3,10 +3,12 @@
 #include "CoreMinimal.h"
 #include "LB_SquareBox.h"
 #include "Component/LB_QuickSlotComponent.h"
+#include "UI/UI_Utility/LB_QuickSlotCooldownStyle.h"
 #include "UI/UI_Utility/LB_QuickSlotTextStyle.h"
 #include "LB_QuickSlot.generated.h"
 
 class SLB_QuickSlot;
+class UMaterialInstanceDynamic;
 class UPaperSprite;
 
 /** (내 슬롯 종류, 원본 그룹, 원본 인덱스, 내 인덱스) — 퀵슬롯 칸에 드롭됐을 때 */
@@ -39,6 +41,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "LB|QuickSlot")
 	void SetCooldownPercent(float InPercent);
 
+	/** 쿨타임 머티리얼/숫자/반짝임/코스트 부족 색 설정 */
+	UFUNCTION(BlueprintCallable, Category = "LB|QuickSlot")
+	void SetCooldownStyle(const FLB_QuickSlotCooldownStyle& InStyle);
+
+	/** 스킬 칸 전용: 컴포넌트에서 남은 쿨타임을 읽어 표시 갱신 (패널이 매 프레임 호출) */
+	void UpdateCooldown();
+
+	/** 스킬 칸 전용: 코스트가 부족하면 어둡게 (패널이 일정 간격으로 호출) */
+	void UpdateCostState();
+
 	UPROPERTY(BlueprintAssignable, Category = "LB|QuickSlot")
 	FLB_OnQuickSlotDropped OnSlotDropped;
 
@@ -66,6 +78,10 @@ protected:
 	/** 수량 모양/위치 (기본: 우하단) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Style")
 	FLB_QuickSlotTextStyle CountStyle = FLB_QuickSlotTextStyle::CountDefault();
+
+	/** 쿨타임 / 코스트 부족 표시 (스킬 칸) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Style")
+	FLB_QuickSlotCooldownStyle CooldownStyle;
 
 	// ---- 사운드 (Sound.UI.*, 비우면 안 남) ----
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "LB|QuickSlot|Sound")
@@ -100,6 +116,8 @@ private:
 
 	void RefreshFromComponent();
 	void ApplyState();
+	void ApplyCooldownStyle();
+	void SetCooldownText(const FText& InText);
 
 	// 아이템 코드 → 아이콘/수량/툴팁. 마스터테이블(ULB_GISubsystem_Data) + 인벤토리 연동 지점
 	void ResolveItemVisual(FName ItemCode, UPaperSprite*& OutIcon, int32& OutCount, FText& OutInfo) const;
@@ -115,4 +133,15 @@ private:
 	int32 Count = 0;
 	FText InfoText;
 	float CooldownPercent = 0.f;
+
+	// ---- 쿨타임 ----
+	// 칸마다 진행도가 달라서 MID도 칸마다 하나씩
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CooldownMID;
+
+	FText CooldownText;
+	int32 ShownCooldownTenths = 0;	// 지금 표시 중인 숫자 (0.1초 단위). 바뀔 때만 FText를 새로 만든다
+	float LastCooldownRemaining = 0.f;
+	FName CooldownSkillCode;		// 이 칸이 추적 중인 스킬. 칸의 스킬이 바뀌면 반짝임을 내지 않으려고 기억
+	bool bCostLacking = false;
 };

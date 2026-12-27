@@ -9,7 +9,7 @@ DECLARE_DELEGATE(FLB_OnQuickSlotClear);
 
 /**
  * 퀵슬롯 한 칸 (Slate). SLB_SquareBox 상속.
- * - 아이콘 / 쿨타임 오버레이 / 단축키 라벨(좌상) / 수량(우하) 표시. 데이터는 모르고 표시값만 받음.
+ * - 아이콘 / 쿨타임 오버레이 + 남은 초 / 쿨타임 종료 반짝임 / 단축키 라벨(좌상) / 수량(우하) 표시. 데이터는 모르고 표시값만 받음.
  * - 좌클릭 드래그: FLB_SlotDragDropOp(Group, SlotIndex)로 다른 칸에 이동
  * - 드롭: OnSlotDropped(SrcGroup, SrcIndex, DstIndex=내 SlotIndex) → 실제 처리는 바깥(패널)에서
  * - 우클릭: OnClearRequested (슬롯 비우기)
@@ -49,6 +49,13 @@ public:
 	void ClearItem();
 	void SetDimmed(bool bInDimmed) { bDimmed = bInDimmed; } // 등록은 돼 있는데 수량 0일 때 흐리게
 	void SetCooldownPercent(float InPercent) { CooldownPercent = InPercent; } // 0 = 없음, 1 = 방금 사용
+	void SetCooldownText(const FText& InText) { CooldownText = InText; } // 남은 초. 비우면 숨김
+	void SetCooldownTextStyle(const FLB_QuickSlotTextStyle& InStyle);
+	void SetCooldownBrush(const FSlateBrush* InBrush); // 원형 시계바퀴 머티리얼 브러시. nullptr이면 기본 막
+	void SetFlashStyle(const FLinearColor& InColor, float InDuration);
+	void PlayReadyFlash(); // 쿨타임이 끝난 순간 한 번 호출
+	void SetCostLacking(bool bInLacking) { bCostLacking = bInLacking; } // 코스트가 부족하면 아이콘을 어둡게
+	void SetCostLackingTint(const FLinearColor& InTint) { CostLackingTint = InTint; }
 	void SetInfoText(const FText& InText);
 	void SetHotkeyText(const FText& InText) { HotkeyTextValue = InText; }
 	void SetHotkeyStyle(const FLB_QuickSlotTextStyle& InStyle); // 폰트/색/정렬/위치 (런타임·디자이너 갱신용)
@@ -68,6 +75,9 @@ public:
 	virtual FReply OnDrop(const FGeometry& MyGeometry, const FDragDropEvent& DragDropEvent) override;
 
 private:
+	FLinearColor GetIconTint() const;
+	float GetFlashAlpha() const; // 1 = 방금 시작, 0 = 반짝임 없음
+
 	FName Group;
 	int32 SlotIndex = INDEX_NONE;
 	FText HotkeyTextValue;
@@ -82,6 +92,18 @@ private:
 	int32 Count = 0;
 	bool bDimmed = false;
 	float CooldownPercent = 0.f;
+
+	// ---- 쿨타임 / 코스트 표시 ----
+	FSlateBrush CooldownBrush; // 머티리얼(MID)은 UMG 래퍼의 UPROPERTY가 잡고 있음
+	bool bHasCooldownBrush = false;
+	FText CooldownText;
+	FLB_QuickSlotTextStyle CooldownTextStyle;
+	SOverlay::FOverlaySlot* CooldownTextSlot = nullptr;
+	FLinearColor FlashColor = FLinearColor::White;
+	float FlashDuration = 0.f;
+	double FlashStartTime = -1.0;
+	bool bCostLacking = false;
+	FLinearColor CostLackingTint = FLinearColor::White;
 
 	FLB_OnSlotDropped OnSlotDropped;
 	FLB_OnQuickSlotClear OnClearRequested;

@@ -1,4 +1,5 @@
 #include "SLB_QuickSlot.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Images/SImage.h"
@@ -6,10 +7,10 @@
 
 namespace
 {
-	// 폰트가 지정 안 돼 있으면 기본 Bold 10
-	FSlateFontInfo ResolveFont(const FLB_QuickSlotTextStyle& Style)
+	// 폰트가 지정 안 돼 있으면 기본 Bold (크기는 DefaultSize)
+	FSlateFontInfo ResolveFont(const FLB_QuickSlotTextStyle& Style, int32 DefaultSize = 10)
 	{
-		return Style.Font.HasValidFont() ? Style.Font : FCoreStyle::GetDefaultFontStyle("Bold", 10);
+		return Style.Font.HasValidFont() ? Style.Font : FCoreStyle::GetDefaultFontStyle("Bold", DefaultSize);
 	}
 }
 
@@ -33,19 +34,29 @@ void SLB_QuickSlot::Construct(const FArguments& InArgs)
 		[
 			SNew(SOverlay)
 
-			// 아이콘 (수량 0이면 흐리게)
+			// 아이콘 (수량 0이면 흐리게, 코스트가 부족하면 어둡게)
 			+ SOverlay::Slot().Padding(4.f)
 				[
 					SNew(SImage)
 					.Visibility(EVisibility::HitTestInvisible)
 					.Image_Lambda([this]() -> const FSlateBrush* { return bHasIcon ? &OwnedBrush : nullptr; })
-					.ColorAndOpacity_Lambda([this]()
-					{
-						return bDimmed ? FLinearColor(1.f, 1.f, 1.f, 0.35f) : FLinearColor::White;
-					})
+					.ColorAndOpacity_Lambda([this]() { return FSlateColor(GetIconTint()); })
 				]
 
-			// 쿨타임 오버레이 (아래에서 위로 줄어드는 반투명 막)
+			// 쿨타임 오버레이: 원형 시계바퀴 머티리얼
+			+ SOverlay::Slot().Padding(4.f)
+			[
+				SNew(SImage)
+				.Image_Lambda([this]() -> const FSlateBrush* { return bHasCooldownBrush ? &CooldownBrush : nullptr; })
+				.Visibility_Lambda([this]()
+				{
+					return bHasCooldownBrush && CooldownPercent > 0.f
+						       ? EVisibility::HitTestInvisible
+						       : EVisibility::Collapsed;
+				})
+			]
+
+			// 쿨타임 오버레이: 머티리얼을 지정하지 않았을 때 쓰는 기본 막 (위에서 아래로 줄어듦)
 			+ SOverlay::Slot().Padding(4.f)
 			[
 				SNew(SImage)
@@ -58,7 +69,43 @@ void SLB_QuickSlot::Construct(const FArguments& InArgs)
 				})
 				.Visibility_Lambda([this]()
 				{
-					return CooldownPercent > 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+					return !bHasCooldownBrush && CooldownPercent > 0.f
+						       ? EVisibility::HitTestInvisible
+						       : EVisibility::Collapsed;
+				})
+			]
+
+			// 쿨타임 종료 반짝임
+			+ SOverlay::Slot().Padding(4.f)
+			[
+				SNew(SImage)
+				.Image(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.ColorAndOpacity_Lambda([this]()
+				{
+					return FSlateColor(FlashColor.CopyWithNewOpacity(FlashColor.A * GetFlashAlpha()));
+				})
+				.Visibility_Lambda([this]()
+				{
+					return GetFlashAlpha() > 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+				})
+			]
+
+			// 남은 초 (기본 한가운데)
+			+ SOverlay::Slot()
+			.Expose(CooldownTextSlot)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SNew(STextBlock)
+				.Font_Lambda([this]() { return ResolveFont(CooldownTextStyle, 18); })
+				.ColorAndOpacity_Lambda([this]() { return FSlateColor(CooldownTextStyle.Color); })
+				.Justification_Lambda([this]() { return CooldownTextStyle.Justification.GetValue(); })
+				.ShadowOffset(FVector2D(1.f, 1.f))
+				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.8f))
+				.Text_Lambda([this]() { return CooldownText; })
+				.Visibility_Lambda([this]()
+				{
+					return CooldownText.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
 				})
 			]
 
@@ -140,6 +187,54 @@ void SLB_QuickSlot::SetCountStyle(const FLB_QuickSlotTextStyle& InStyle)
 		CountSlot->SetVerticalAlignment(InStyle.VAlign);
 		CountSlot->SetPadding(InStyle.Padding);
 	}
+}
+
+void SLB_QuickSlot::SetCooldownTextStyle(const FLB_QuickSlotTextStyle& InStyle)
+{
+	CooldownTextStyle = InStyle;
+	if (CooldownTextSlot)
+	{
+		CooldownTextSlot->SetHorizontalAlignment(InStyle.HAlign);
+		CooldownTextSlot->SetVerticalAlignment(InStyle.VAlign);
+		CooldownTextSlot->SetPadding(InStyle.Padding);
+	}
+}
+
+void SLB_QuickSlot::SetCooldownBrush(const FSlateBrush* InBrush)
+{
+	bHasCooldownBrush = InBrush != nullptr;
+	CooldownBrush = InBrush ? *InBrush : FSlateBrush();
+}
+
+void SLB_QuickSlot::SetFlashStyle(const FLinearColor& InColor, float InDuration)
+{
+	FlashColor = InColor;
+	FlashDuration = InDuration;
+}
+
+void SLB_QuickSlot::PlayReadyFlash()
+{
+	FlashStartTime = FSlateApplication::Get().GetCurrentTime();
+}
+
+float SLB_QuickSlot::GetFlashAlpha() const
+{
+	if (FlashStartTime < 0.0 || FlashDuration <= 0.f)
+		return 0.f;
+
+	const double Elapsed = FSlateApplication::Get().GetCurrentTime() - FlashStartTime;
+	const float Remain = 1.f - FMath::Clamp(static_cast<float>(Elapsed / FlashDuration), 0.f, 1.f);
+	return Remain * Remain; // 처음에 확 밝고 빠르게 사라짐
+}
+
+FLinearColor SLB_QuickSlot::GetIconTint() const
+{
+	FLinearColor Tint = bCostLacking ? CostLackingTint : FLinearColor::White;
+	if (bDimmed)
+	{
+		Tint.A *= 0.35f;
+	}
+	return Tint;
 }
 
 void SLB_QuickSlot::OnMouseEnter(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
