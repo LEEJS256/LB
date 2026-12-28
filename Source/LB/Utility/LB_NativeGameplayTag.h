@@ -159,6 +159,9 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Data_HitReact);			// 피격 세기 SetByCalle
 #pragma region Cooldown
 // 스킬 쿨타임 부모 태그. 스킬별 하위 태그(Cooldown.Skill.4100 등)는 에디터 GameplayTags에서 추가
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Skill);
+// 몬스터 전용 스킬 쿨타임 부모. 각 스킬 쿨타임 GE는 이 하위의 고유 태그를 GrantedTags로 부여
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Monster);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Monster_ShieldCounter);	// SkeletonGuardian 방패 반격
 #pragma endregion
 
 #pragma region Input
@@ -190,6 +193,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_BuildTower);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Tower_ATK);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_InterAction);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Monster_Attack_Melee);
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Monster_Attack_Skill);	// 몬스터 전용 스킬 분류 (기본공격 정확 일치 조회에서 제외)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Revive);		// 부활 (ULB_GA_Revive, 쓰러진 본인)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_ReviveAssist);	// 부활 돕기 (ULB_GA_ReviveAssist, 살아있는 아군)
 #pragma endregion
@@ -218,6 +222,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Hit);			// 피격
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Death);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Movement_InAir);	// 공중 (OnMovementModeChanged에서 부여/제거)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Invincible);	//무적
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Monster_Guarding);	// 몬스터 방패 방어 자세 (전용 스킬 GA가 부여)
 
 // ---- DEPRECATED: 아래 사용처(NormalAttack/Sprint/BattleComponent/PlayerState) 교체 후 삭제 ----
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Idle);					// → State.Action 없음으로 판단

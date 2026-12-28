@@ -147,6 +147,8 @@ UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Data_HitReact, "Data.HitReact", "피격 세�
 #pragma region Cooldown
 // 스킬 쿨타임 부모 태그
 UE_DEFINE_GAMEPLAY_TAG(TAG_Cooldown_Skill, "Cooldown.Skill");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Monster, "Cooldown.Monster", "몬스터 전용 스킬 쿨타임 부모");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Monster_ShieldCounter, "Cooldown.Monster.ShieldCounter", "SkeletonGuardian 방패 반격 쿨타임");
 #pragma endregion
 
 #pragma region Input
@@ -177,6 +179,7 @@ UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_BuildTower, "Ability.BuildTower");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_Tower_ATK, "Ability.Tower.ATK");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_InterAction, "Ability.InterAction");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Ability_Monster_Attack_Melee, "Ability.Monster.Attack.Melee");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Monster_Attack_Skill, "Ability.Monster.Attack.Skill", "몬스터 전용 스킬 (ULB_GA_MonsterAttackSkill)");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Revive, "Ability.Revive", "부활 (쓰러진 본인)");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_ReviveAssist, "Ability.ReviveAssist", "쓰러진 아군 부활 돕기");
 #pragma endregion
@@ -200,6 +203,7 @@ UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Hit, "State.Hit", "피격(경직) 중")
 UE_DEFINE_GAMEPLAY_TAG(TAG_State_Death, "State.Death");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Movement_InAir, "State.Movement.InAir", "공중 상태 (낙하/점프/공중 콤보)");
 UE_DEFINE_GAMEPLAY_TAG(TAG_State_Invincible, "State.Invincible");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Monster_Guarding, "State.Monster.Guarding", "몬스터 방패 방어 자세 중");
 
 // ---- DEPRECATED: 아래 사용처(NormalAttack/Sprint/BattleComponent/PlayerState) 교체 후 삭제 ----
 UE_DEFINE_GAMEPLAY_TAG(TAG_State_Idle, "State.Idle");

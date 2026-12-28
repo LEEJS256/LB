@@ -40,10 +40,12 @@ ULB_GA_HitReact::ULB_GA_HitReact()
 	CancelAbilitiesWithTag.AddTag(TAG_Ability_Dodge);
 	CancelAbilitiesWithTag.AddTag(TAG_Ability_Sprint);
 	CancelAbilitiesWithTag.AddTag(TAG_Ability_Monster_Attack_Melee);
+	CancelAbilitiesWithTag.AddTag(TAG_Ability_Monster_Attack_Skill);
 
 	// 몬스터 근접공격 GA는 ActivationBlockedTags에 State.Hit이 없어서 여기서 막는다
 	// (플레이어 GA는 각자 ActivationBlockedTags의 State.Hit으로 막음)
 	BlockAbilitiesWithTag.AddTag(TAG_Ability_Monster_Attack_Melee);
+	BlockAbilitiesWithTag.AddTag(TAG_Ability_Monster_Attack_Skill);
 
 	LightHitSections = { TEXT("Hit_01"), TEXT("Hit_02"), TEXT("Hit_03") };
 	HeavyHitSections = { TEXT("KnockBack_01"), TEXT("KnockBack_04") };
