@@ -37,6 +37,18 @@ struct FLB_MeleeHitboxSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Hitbox",
 		meta = (ClampMin = "-180.0", ClampMax = "180.0", UIMin = "-180.0", UIMax = "180.0", Units = "Degrees"))
 	float SwingAngle = 0.f;
+
+	// 히트 이펙트를 더 띄울 각도 목록. 원소 개수만큼 이펙트가 추가된다 (비우면 SwingAngle 하나만)
+	// 각도 규칙은 SwingAngle과 같음 (왼쪽 공격 자동 반전). 예: X자 = SwingAngle 45 + 여기에 -45 하나
+	// SwingAngle 포함 최대 5개. 전송할 때 1도 단위로 반올림되고 5개를 넘는 값은 무시된다
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Hitbox")
+	TArray<float> ExtraSwingAngles;
+
+	// 각도 랜덤 폭 (도). 맞을 때마다 -값 ~ +값 사이에서 하나를 뽑아 모든 각도에 똑같이 더한다 (X자 모양은 유지되고 전체만 기울어짐)
+	// 서버가 뽑아서 보내므로 모든 플레이어에게 같은 각도로 보인다. 0이면 랜덤 없음
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Hitbox",
+		meta = (ClampMin = "0.0", ClampMax = "180.0", UIMin = "0.0", UIMax = "45.0", Units = "Degrees"))
+	float RandomOffsetAngle = 0.f;
 };
 
 /**
@@ -75,9 +87,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "LB|Hitbox")
 	float GetAttackDirectionX() const { return AttackDirectionX; }
 
-	// 현재 판정 구간의 휘두르는 방향 (월드 단위 벡터, 좌우 반전 포함)
+	// 현재 판정 구간의 휘두르는 방향 (월드 단위 벡터, 좌우 반전 + 이번 명중의 랜덤 각도 포함)
 	UFUNCTION(BlueprintPure, Category = "LB|Hitbox")
-	FVector GetSwingDirection() const { return MakeSwingDirection(CurrentSwingAngle, AttackDirectionX); }
+	FVector GetSwingDirection() const { return MakeSwingDirection(CurrentSwingAngle + CurrentAngleOffset, AttackDirectionX); }
+
+	// 현재 판정 구간의 추가 히트 이펙트 방향들 (ExtraSwingAngles). 없으면 빈 배열
+	UFUNCTION(BlueprintPure, Category = "LB|Hitbox")
+	TArray<FVector> GetExtraSwingDirections() const;
 
 	// SwingAngle(도) + 좌우 부호 → XZ 평면 방향. 에디터 미리보기에서도 사용
 	static FVector MakeSwingDirection(float SwingAngle, float DirectionX);
@@ -122,6 +138,15 @@ private:
 
 	// 현재 판정 구간의 SwingAngle
 	float CurrentSwingAngle = 0.f;
+
+	// 현재 판정 구간의 ExtraSwingAngles
+	TArray<float> CurrentExtraSwingAngles;
+
+	// 현재 판정 구간의 RandomOffsetAngle
+	float CurrentRandomOffsetAngle = 0.f;
+
+	// 이번 명중에서 뽑은 랜덤 각도. 대상마다 TryRegisterHit에서 새로 뽑는다
+	float CurrentAngleOffset = 0.f;
 	
 	
 	// Character-space 판정의 X 공격 방향. +1(Right) 또는 -1(Left)

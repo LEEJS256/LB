@@ -83,6 +83,8 @@ void ULB_MeleeHitboxComponent::BeginHitWindow(const FLB_MeleeHitboxSettings& Set
 	HitActors.Reset();
 	CurrentHitDamage = HitDamage;
 	CurrentSwingAngle = Settings.SwingAngle;
+	CurrentExtraSwingAngles = Settings.ExtraSwingAngles;
+	CurrentRandomOffsetAngle = FMath::Abs(Settings.RandomOffsetAngle);
 	bHitWindowActive = true;
 
 	SetGenerateOverlapEvents(true);
@@ -166,6 +168,17 @@ FVector ULB_MeleeHitboxComponent::MakeSwingDirection(float SwingAngle, float Dir
 	return FVector(Sign * FMath::Cos(Rad), 0.f, FMath::Sin(Rad)).GetSafeNormal();
 }
 
+TArray<FVector> ULB_MeleeHitboxComponent::GetExtraSwingDirections() const
+{
+	TArray<FVector> Directions;
+	Directions.Reserve(CurrentExtraSwingAngles.Num());
+	for (const float Angle : CurrentExtraSwingAngles)
+	{
+		Directions.Add(MakeSwingDirection(Angle + CurrentAngleOffset, AttackDirectionX));
+	}
+	return Directions;
+}
+
 void ULB_MeleeHitboxComponent::EndHitWindow()
 {
 	DeactivateHitWindow();
@@ -185,6 +198,9 @@ void ULB_MeleeHitboxComponent::DeactivateHitWindow()
 	HitActors.Reset();
 	CurrentHitDamage = FLB_DamageType();
 	CurrentSwingAngle = 0.f;
+	CurrentExtraSwingAngles.Reset();
+	CurrentRandomOffsetAngle = 0.f;
+	CurrentAngleOffset = 0.f;
 }
 
 bool ULB_MeleeHitboxComponent::ShouldDebugDraw() const
@@ -249,15 +265,23 @@ void ULB_MeleeHitboxComponent::TryRegisterHit(AActor* OtherActor, UPrimitiveComp
 		HitResult = FHitResult(OtherActor, OtherComp, TargetLocation, HitNormal);
 	}
 
+	// 히트 이펙트 랜덤 각도. 아래 화살표와 OnMeleeHit을 받는 GA가 같은 값을 쓰도록 여기서 한 번만 뽑는다
+	CurrentAngleOffset = FMath::FRandRange(-CurrentRandomOffsetAngle, CurrentRandomOffsetAngle);
+
 #if ENABLE_DRAW_DEBUG
 	if (ShouldDebugDraw())
 	{
 		DrawDebugSphere(GetWorld(), HitResult.Location, 15.f, 8, FColor::Yellow, false, 1.f);
 
 		// 휘두르는 방향 (히트 이펙트 방향)
-		const FVector Swing = GetSwingDirection() * 60.f;
-		DrawDebugDirectionalArrow(GetWorld(), HitResult.Location - Swing, HitResult.Location + Swing, 40.f,
-		                          FColor::Cyan, false, 1.f, 0, 3.f);
+		TArray<FVector> SwingDirections = GetExtraSwingDirections();
+		SwingDirections.Insert(GetSwingDirection(), 0);
+		for (const FVector& Direction : SwingDirections)
+		{
+			const FVector Swing = Direction * 60.f;
+			DrawDebugDirectionalArrow(GetWorld(), HitResult.Location - Swing, HitResult.Location + Swing, 40.f,
+			                          FColor::Cyan, false, 1.f, 0, 3.f);
+		}
 	}
 #endif
 	
