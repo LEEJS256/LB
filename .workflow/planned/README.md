@@ -12,9 +12,9 @@ Farm 9마리 추적과 인식 통합 PIE를 통과한 뒤 공격 전 대치·공
 
 ## Stage01 엘리트 스킬
 
-1. `feature/stage01-elite-monsters`의 두 엘리트 에셋과 Elite 방 편성이 master에 반영됐는지 확인한다.
-2. 최신 master에서 [WP-G5R2 방패 반격](../changes/WP-G5R2/execution-guide.md)을 시작한다. 공용 스킬 선택과 개별 쿨타임을 연결하고 방패 반격 통합 PIE를 마친다.
-3. WP-G5R2의 PR이 머지된 최신 master에서 [WP-C8T4 충격파 구르기](../changes/WP-C8T4/execution-guide.md)를 시작한다. 기존 선택 구조를 재사용하고 `Elite_Lead`를 테스트 세션에서만 교체해 충격파를 검증한다.
+1. 기존 `feature/stage01-elite-monsters`의 두 엘리트 에셋과 Elite 방 편성을 바탕으로 [WP-G5R2 엘리트 몬스터 전용 스킬](../changes/WP-G5R2/execution-guide.md)을 시작한다.
+2. CT-001~CT-005로 개별 쿨타임과 방패 반격을 만들고 E03까지 검증한다. 같은 브랜치의 CT-006~CT-007에서 충격파를 연결하고 `Elite_Lead`를 테스트 세션에서만 교체해 E05로 두 스킬을 확인한다.
+3. 기본 에셋과 두 스킬을 최종 빌드·PIE 결과와 함께 하나의 `master` 대상 PR로 올린다.
 
 ## 기존 프로토타입 기록
 

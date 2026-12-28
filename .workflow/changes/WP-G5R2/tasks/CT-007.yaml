@@ -1,4 +1,4 @@
-id: CT-002
+id: CT-007
 title: 발 구르기 Montage의 예고와 착지 이벤트
 goal: |
   ULB_AN_MonsterStompPhase에 Telegraph와 Impact 두 단계를 추가한다. Notify(USkeletalMeshComponent*, UAnimSequenceBase*, const FAnimNotifyEventReference&)는 서버가 평가하는 현재 Montage에서 활성 ULB_GA_MonsterStomp 소유 실행을 확인한 뒤 해당 함수를 호출한다.

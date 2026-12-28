@@ -1,12 +1,12 @@
 id: WP-G5R2
-title: Stage01 해골 수호기사 방패 반격
-branch: feature/stage01-guardian-counter
+title: Stage01 엘리트 몬스터 전용 스킬
+branch: feature/stage01-elite-monsters
 base: master
 description: |
-  서버 근접 공격 선택에 개별 GAS 쿨타임을 가진 전용 스킬을 연결하고 SkeletonGuardian의 방패 반격을 구현한다.
+  개별 GAS 쿨타임을 가진 전용 스킬을 연결하고 SkeletonGuardian의 방패 반격과 CryptGuardZombie의 충격파 구르기를 구현한다.
   기존 기본공격, 추적, 공격 종료·Timeout·사망 처리와 Dungeon 스폰 구성을 유지한다.
-  CryptGuardZombie 충격파와 근접 진입 범위를 벗어나는 스킬은 후속 작업이다.
+  CryptGuardZombie의 최종 배치와 보스·장거리 스킬은 후속 범위다.
 verify:
   - name: 에디터 종료 후 LBEditor 통합 빌드
     use: build-editor
-  - manual: editor-guide E01~E03 결과와 보호 에셋 변경을 검토한다.
+  - manual: editor-guide E01~E05 결과와 보호 에셋 변경을 검토한다.

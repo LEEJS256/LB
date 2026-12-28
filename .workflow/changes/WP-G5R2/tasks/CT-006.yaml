@@ -1,4 +1,4 @@
-id: CT-001
+id: CT-006
 title: 착지 충격파의 서버 판정과 예고 범위 수명
 goal: |
   ULB_GA_MonsterStomp을 ULB_GA_MonsterAttackSkill에서 파생한다. BP에서 Radius, HeightTolerance, 피해 설정을 제공하며 bool BeginTelegraph(), void ApplyStompImpact(), void EndTelegraph()를 구현한다.
