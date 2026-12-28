@@ -139,9 +139,14 @@ void ULB_GA_MonsterMeleeAttack::OnMeleeHit(AActor* HitActor, const FHitResult& H
 		return;
 	}
 
+	// 히트 이펙트 방향 = 이 판정 구간의 휘두르는 방향
+	const ULB_MeleeHitboxComponent* Hitbox = BoundHitbox.Get();
+	const FVector SwingDirection = Hitbox ? Hitbox->GetSwingDirection() : FVector::ZeroVector;
+
 	// 피해 레벨 = 어빌리티 레벨, 배율 = 판정 구간 배율. 계산은 GE의 ULB_ExecCalc_Damage
 	LBDamageUtility::ApplyHitDamage(GetAbilitySystemComponentFromActorInfo(), HitActor, HitDamage, DamageEffectClass,
-	                                GetAbilityLevel(), 1.f, HitResult, GetAvatarActorFromActorInfo(), this);
+	                                GetAbilityLevel(), 1.f, HitResult, GetAvatarActorFromActorInfo(), this,
+	                                SwingDirection);
 }
 
 void ULB_GA_MonsterMeleeAttack::UnbindMeleeHit()

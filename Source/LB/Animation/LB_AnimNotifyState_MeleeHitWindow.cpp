@@ -4,6 +4,7 @@
 #include "Animation/LB_AnimNotifyState_MeleeHitWindow.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "DrawDebugHelpers.h"
 
 void ULB_AnimNotifyState_MeleeHitWindow::NotifyTick(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation,
 	float FrameDeltaTime, const FAnimNotifyEventReference& EventReference)
@@ -42,6 +43,13 @@ void ULB_AnimNotifyState_MeleeHitWindow::NotifyTick(USkeletalMeshComponent* Mesh
 
 	DrawDebugBox(World, BoxTM.GetLocation(), S.BoxExtent, BoxTM.GetRotation(),
 		FColor::Red, false, -1.f, 0, 1.5f);
+
+	// 휘두르는 방향(SwingAngle) 화살표. 캐릭터 정면 기준이라 칼 움직임과 비교하면서 각도를 맞추면 된다
+	const FTransform FacingTM = PreviewMeshRelativeTransform.Inverse() * MeshComp->GetComponentTransform();
+	const FVector Swing = FacingTM.TransformVectorNoScale(
+		ULB_MeleeHitboxComponent::MakeSwingDirection(S.SwingAngle, bPreviewMirrorX ? -1.f : 1.f)) * 60.f;
+	DrawDebugDirectionalArrow(World, BoxTM.GetLocation() - Swing, BoxTM.GetLocation() + Swing, 40.f,
+		FColor::Cyan, false, -1.f, 0, 3.f);
 #endif
 }
 
