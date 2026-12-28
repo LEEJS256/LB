@@ -8,6 +8,7 @@
 #include "LB_MonsterDataAsset.generated.h"
 
 class UGameplayAbility;
+class ULB_GA_MonsterMeleeAttack;
 class UGameplayEffect;
 class ULB_LootTableDataAsset;
 class ALB_DropItem;
@@ -44,6 +45,24 @@ struct FLB_MonsterAwarenessSettings
 	// 평상시 대기 시간 구간(초, Min~Max)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Awareness")
 	FVector2D IdleDuration = FVector2D(2.f, 5.f);
+};
+
+/**
+ * 몬스터 전용 공격 스킬 후보 하나. 별도로 부여하지 않으며 StartupGA로 부여된 Spec을 정확한 클래스 기준으로 조회한다.
+ * MaxAxisDistance는 몬스터와 타깃의 월드 X·Y·Z 절대 차이 상한(cm)이다.
+ */
+USTRUCT(BlueprintType)
+struct FLB_MonsterAttackSkillEntry
+{
+	GENERATED_BODY()
+
+	// 근접 공격 계열 Ability 클래스. StartupGA에 같은 클래스가 정확히 하나 있어야 후보가 된다
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Attack")
+	TSubclassOf<ULB_GA_MonsterMeleeAttack> AbilityClass;
+
+	// 축별 최대 거리 차이(cm). 음수·비유한 값이면 후보에서 제외한다
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Attack", meta = (ClampMin = "0.0", UIMin = "0.0"))
+	FVector MaxAxisDistance = FVector(200.f, 100.f, 100.f);
 };
 
 /**
@@ -95,6 +114,10 @@ public:
 	// 기본 Attribute, Team.Monster 태그 등을 부여하는 GE
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS")
 	TArray<TSubclassOf<UGameplayEffect>> StartupGE;
+
+	// 전용 공격 스킬 우선순위(배열 순서). 비어 있으면 기본공격만 사용한다
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS")
+	TArray<FLB_MonsterAttackSkillEntry> AttackSkills;
 
 	// 평상시 대기·배회와 인식 설정. 기존 DA는 구조체 기본값을 사용한다
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Awareness")

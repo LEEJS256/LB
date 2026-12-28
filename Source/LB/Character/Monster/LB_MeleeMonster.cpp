@@ -120,14 +120,14 @@ float ALB_MeleeMonster::GetCombatDirectionX() const
 	return static_cast<float>(CombatDirectionX);
 }
 
-bool ALB_MeleeMonster::RequestMeleeAttack(AActor* TargetActor)
+bool ALB_MeleeMonster::CanAttackTarget(AActor* TargetActor) const
 {
 	if (!HasAuthority() || IsDead() || !IsValid(TargetActor) || TargetActor == this)
 	{
 		return false;
 	}
 
-	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponent();
+	const UAbilitySystemComponent* SourceASC = GetAbilitySystemComponent();
 	const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(TargetActor);
 	if (!SourceASC || !TargetASC)
 	{
@@ -147,8 +147,19 @@ bool ALB_MeleeMonster::RequestMeleeAttack(AActor* TargetActor)
 		return false;
 	}
 
+	return true;
+}
+
+bool ALB_MeleeMonster::RequestMeleeAttack(AActor* TargetActor)
+{
+	if (!CanAttackTarget(TargetActor))
+	{
+		return false;
+	}
+
+	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponent();
 	const FGameplayAbilitySpecHandle Handle = FindMeleeAttackSpecHandle();
-	if (!Handle.IsValid())
+	if (!SourceASC || !Handle.IsValid())
 	{
 		return false;
 	}
@@ -156,6 +167,157 @@ bool ALB_MeleeMonster::RequestMeleeAttack(AActor* TargetActor)
 	// Ability는 활성화 시점의 Hitbox 방향(CombatDirectionX 적용값)을 그대로 사용하므로 활성화 전에 확정
 	SetCombatFacingFromTarget(TargetActor);
 	return SourceASC->TryActivateAbility(Handle, false);
+}
+
+FGameplayAbilitySpecHandle ALB_MeleeMonster::FindAttackSkillSpecHandle(const FLB_MonsterAttackSkillEntry& Entry) const
+{
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC || !Entry.AbilityClass)
+	{
+		return FGameplayAbilitySpecHandle();
+	}
+
+	FGameplayAbilitySpecHandle FoundHandle;
+	int32 MatchCount = 0;
+	for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+	{
+		// 하위 클래스가 아닌 정확한 클래스만 일치로 본다
+		if (Spec.Ability && Spec.Ability->GetClass() == Entry.AbilityClass.Get())
+		{
+			FoundHandle = Spec.Handle;
+			++MatchCount;
+		}
+	}
+
+	if (MatchCount != 1)
+	{
+		if (MatchCount > 1)
+		{
+			UE_LOG(LogLB, Warning, TEXT("%s: 전용 스킬 %s Spec이 %d개 부여되어 후보에서 제외합니다."), *GetName(), *GetNameSafe(Entry.AbilityClass.Get()), MatchCount);
+		}
+		return FGameplayAbilitySpecHandle();
+	}
+
+	// 기본공격 Spec은 전용 스킬로 취급하지 않음
+	const UGameplayAbility* AbilityCDO = Entry.AbilityClass->GetDefaultObject<UGameplayAbility>();
+	if (AbilityCDO && AbilityCDO->GetAssetTags().HasTagExact(TAG_Ability_Monster_Attack_Melee))
+	{
+		return FGameplayAbilitySpecHandle();
+	}
+
+	return FoundHandle;
+}
+
+bool ALB_MeleeMonster::IsTargetInSkillRange(const AActor* TargetActor, const FVector& MaxAxisDistance) const
+{
+	if (!IsValid(TargetActor) || MaxAxisDistance.ContainsNaN()
+		|| !FMath::IsFinite(MaxAxisDistance.X) || !FMath::IsFinite(MaxAxisDistance.Y) || !FMath::IsFinite(MaxAxisDistance.Z)
+		|| MaxAxisDistance.X < 0.f || MaxAxisDistance.Y < 0.f || MaxAxisDistance.Z < 0.f)
+	{
+		return false;
+	}
+
+	const FVector Delta = (TargetActor->GetActorLocation() - GetActorLocation()).GetAbs();
+	return Delta.X <= MaxAxisDistance.X && Delta.Y <= MaxAxisDistance.Y && Delta.Z <= MaxAxisDistance.Z;
+}
+
+bool ALB_MeleeMonster::CanActivateSpec(const FGameplayAbilitySpecHandle& Handle) const
+{
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponent();
+	if (!ASC || !Handle.IsValid())
+	{
+		return false;
+	}
+
+	const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
+	if (!Spec || !Spec->Ability || Spec->IsActive())
+	{
+		return false;
+	}
+
+	// 쿨타임·Cost·차단 태그 등은 Ability 자체 조건으로 확인
+	return Spec->Ability->CanActivateAbility(Handle, ASC->AbilityActorInfo.Get());
+}
+
+void ALB_MeleeMonster::CollectAttackSkillCandidates(AActor* TargetActor, TArray<FGameplayAbilitySpecHandle>& OutHandles) const
+{
+	OutHandles.Reset();
+
+	if (!MonsterData || MonsterData->AttackSkills.IsEmpty() || !CanAttackTarget(TargetActor))
+	{
+		return;
+	}
+
+	for (const FLB_MonsterAttackSkillEntry& Entry : MonsterData->AttackSkills)
+	{
+		const FGameplayAbilitySpecHandle Handle = FindAttackSkillSpecHandle(Entry);
+		if (!Handle.IsValid() || OutHandles.Contains(Handle))
+		{
+			continue;
+		}
+
+		if (!IsTargetInSkillRange(TargetActor, Entry.MaxAxisDistance) || !CanActivateSpec(Handle))
+		{
+			continue;
+		}
+
+		OutHandles.Add(Handle);
+	}
+}
+
+bool ALB_MeleeMonster::RequestAttackAbility(AActor* TargetActor, FGameplayAbilitySpecHandle SpecHandle)
+{
+	if (!SpecHandle.IsValid() || !CanAttackTarget(TargetActor))
+	{
+		return false;
+	}
+
+	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponent();
+	if (!SourceASC)
+	{
+		return false;
+	}
+
+	// 설정된 전용 스킬이면 해당 항목의 범위를 다시 확인. 같은 Spec을 가리키는 항목 중 하나라도 범위 안이면 승인
+	bool bIsConfiguredSkill = false;
+	bool bSkillInRange = false;
+	if (MonsterData)
+	{
+		for (const FLB_MonsterAttackSkillEntry& Entry : MonsterData->AttackSkills)
+		{
+			if (FindAttackSkillSpecHandle(Entry) == SpecHandle)
+			{
+				bIsConfiguredSkill = true;
+				if (IsTargetInSkillRange(TargetActor, Entry.MaxAxisDistance))
+				{
+					bSkillInRange = true;
+					break;
+				}
+			}
+		}
+	}
+
+	if (bIsConfiguredSkill)
+	{
+		if (!bSkillInRange)
+		{
+			return false;
+		}
+	}
+	else if (SpecHandle != FindMeleeAttackSpecHandle())
+	{
+		// 기본공격도 설정된 전용 스킬도 아닌 Spec은 거부
+		return false;
+	}
+
+	if (!CanActivateSpec(SpecHandle))
+	{
+		return false;
+	}
+
+	// Ability는 활성화 시점의 Hitbox 방향(CombatDirectionX 적용값)을 그대로 사용하므로 활성화 전에 확정
+	SetCombatFacingFromTarget(TargetActor);
+	return SourceASC->TryActivateAbility(SpecHandle, false);
 }
 
 FGameplayAbilitySpecHandle ALB_MeleeMonster::FindMeleeAttackSpecHandle() const
