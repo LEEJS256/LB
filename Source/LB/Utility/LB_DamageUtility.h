@@ -28,9 +28,11 @@ namespace LBDamageUtility
 	 * @param EffectLevel     GE 레벨 (스킬 레벨, 평타는 1)
 	 * @param ExtraMultiplier HitDamage 배율에 곱할 값 (스킬 레벨 배율, 평타는 1)
 	 * @param EffectCauser    Context의 EffectCauser (근접은 Avatar, 투사체는 투사체 액터)
+	 * @param HitDirection    타격 방향 (월드). 히트 이펙트 회전용. 0이면 EffectCauser → 대상의 좌우 방향
 	 */
 	LB_API bool ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor* TargetActor,
 							   const FLB_DamageType& HitDamage, TSubclassOf<UGameplayEffect> FallbackEffect,
 							   float EffectLevel, float ExtraMultiplier, const FHitResult& HitResult,
-							   AActor* EffectCauser, const UObject* LogContext);
+							   AActor* EffectCauser, const UObject* LogContext,
+							   const FVector& HitDirection = FVector::ZeroVector);
 }

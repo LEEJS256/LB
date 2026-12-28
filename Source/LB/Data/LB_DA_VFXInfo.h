@@ -6,6 +6,7 @@
 
 class UNiagaraSystem;
 class UNiagaraComponent;
+class ULB_DA_HitVFXInfo;
 
 /**
  * 투사체/스킬 VFX 한 개의 설정.
@@ -33,6 +34,10 @@ public:
 	/** 예: Color01, ColorSlash */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VFX|Params")
 	TMap<FName, FLinearColor> ColorParams;
+
+	/** 이 투사체가 명중했을 때 나올 히트 이펙트. 노티파이의 HitVFX가 비어 있을 때 사용. 둘 다 비우면 이펙트 없음 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VFX|Hit")
+	TObjectPtr<ULB_DA_HitVFXInfo> HitVFX;
 
 	/** 투사체 이동 속도 (cm/s). 0이면 제자리 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "VFX|Projectile", meta = (ClampMin = "0"))

@@ -2,6 +2,7 @@
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "Data/LB_DA_HitVFXInfo.h"
 #include "GameFramework/Character.h"
 #include "GameplayEffect.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
@@ -67,11 +68,13 @@ namespace
 	}
 
 	/**
-	 * 타격음. 서버가 피격 대상 ASC에서 GameplayCue.HitSound를 Execute → 각 클라(리슨 서버 포함)의 ULB_GCN_HitSound가 재생.
-	 * 사운드 태그는 AggregatedSourceTags에 실어 보낸다 (Cue 파라미터와 함께 복제됨)
+	 * 타격음 + 히트 이펙트. 서버가 피격 대상 ASC에서 GameplayCue.HitSound를 Execute → 각 클라(리슨 서버 포함)의 ULB_GCN_HitSound가 재생.
+	 * 사운드 태그 = AggregatedSourceTags, 히트 이펙트 DA = SourceObject, 타격 방향 = Normal (Cue 파라미터와 함께 복제됨)
+	 * Cue를 따로 만들지 않는 이유: Execute Cue는 Unreliable Multicast라 한 액터에서 한 번에 2개까지만 전송된다(net.MaxRPCPerNetUpdate).
+	 * HitStop + HitSound로 이미 2개라서 세 번째 Cue는 클라에서 누락될 수 있다
 	 */
-	void TriggerHitSound(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* TargetASC, AActor* EffectCauser,
-	                     const FHitResult& HitResult, const FGameplayTag& SoundTag)
+	void TriggerHitCue(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* TargetASC, AActor* EffectCauser,
+	                   const FHitResult& HitResult, const FLB_DamageType& HitDamage, const FVector& HitDirection)
 	{
 		const AActor* Victim = TargetASC->GetAvatarActor();
 		if (!Victim)
@@ -82,7 +85,20 @@ namespace
 		CueParams.EffectCauser = EffectCauser;
 		// 오버랩 판정은 ImpactPoint가 비어 있을 수 있어서 대상 위치로 대체
 		CueParams.Location = HitResult.ImpactPoint.IsNearlyZero() ? Victim->GetActorLocation() : FVector(HitResult.ImpactPoint);
-		CueParams.AggregatedSourceTags.AddTag(SoundTag.IsValid() ? SoundTag : TAG_Sound_SFX_Hit);
+		CueParams.AggregatedSourceTags.AddTag(HitDamage.HitSoundTag.IsValid() ? HitDamage.HitSoundTag : TAG_Sound_SFX_Hit);
+
+		if (HitDamage.HitVFX)
+		{
+			FVector Direction = HitDirection;
+			if (Direction.IsNearlyZero())
+			{
+				const bool bToLeft = EffectCauser && EffectCauser->GetActorLocation().X > Victim->GetActorLocation().X;
+				Direction = FVector(bToLeft ? -1.f : 1.f, 0.f, 0.f);
+			}
+			CueParams.Normal = Direction.GetSafeNormal();
+			CueParams.SourceObject = HitDamage.HitVFX.Get();
+		}
+
 		TargetASC->ExecuteGameplayCue(TAG_GameplayCue_HitSound, CueParams);
 	}
 }
@@ -115,7 +131,7 @@ bool LBDamageUtility::CanApplyDamage(const UAbilitySystemComponent* SourceASC,
 bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor* TargetActor,
                                      const FLB_DamageType& HitDamage, TSubclassOf<UGameplayEffect> FallbackEffect,
                                      float EffectLevel, float ExtraMultiplier, const FHitResult& HitResult,
-                                     AActor* EffectCauser, const UObject* LogContext)
+                                     AActor* EffectCauser, const UObject* LogContext, const FVector& HitDirection)
 {
 	if (!SourceASC || !IsValid(TargetActor))
 		return false;
@@ -153,7 +169,7 @@ bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor*
 	if (!bTargetInvincible)
 	{
 		TriggerHitStop(SourceASC, TargetASC, EffectCauser, HitDamage.HitStopDuration);
-		TriggerHitSound(SourceASC, TargetASC, EffectCauser, HitResult, HitDamage.HitSoundTag);
+		TriggerHitCue(SourceASC, TargetASC, EffectCauser, HitResult, HitDamage, HitDirection);
 	}
 
 	return true;

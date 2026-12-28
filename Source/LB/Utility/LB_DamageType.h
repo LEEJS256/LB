@@ -8,6 +8,7 @@
 #include "LB_DamageType.generated.h"
 
 class UGameplayEffect;
+class ULB_DA_HitVFXInfo;
 
 /** 피격 리액션 세기. SetByCaller Data.HitReact로 숫자 그대로 전달되므로 값 순서를 바꾸지 말 것 */
 UENUM(BlueprintType)
@@ -55,4 +56,9 @@ struct FLB_DamageType
 	// 서버가 GameplayCue.HitSound(ULB_GCN_HitSound)로 각 클라에 알려서 명중 지점에서 재생
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Damage", meta = (Categories = "Sound.Hit"))
 	FGameplayTag HitSoundTag;
+
+	// 명중 시 히트 이펙트. 평타는 휘두른 방향(판정 구간의 SwingAngle), 투사체는 날아간 방향으로 회전한다
+	// 투사체는 비워두면 VFXInfo DA의 HitVFX 사용. 무적 대상이면 재생 안 함
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Damage")
+	TObjectPtr<ULB_DA_HitVFXInfo> HitVFX;
 };
