@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/BoxComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Data/LB_DA_HitVFXInfo.h"
 #include "Data/LB_DA_VFXInfo.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -62,6 +63,11 @@ void ALB_SkillProjectile::InitProjectile(const ULB_DA_VFXInfo* InVFXInfo, const 
 {
 	VFXInfo = InVFXInfo;
 	HitDamage = InHitDamage;
+	// 히트 이펙트: 노티파이에 지정한 게 없으면 투사체 DA에 짝지어 둔 것
+	if (!HitDamage.HitVFX && VFXInfo)
+	{
+		HitDamage.HitVFX = VFXInfo->HitVFX;
+	}
 	SourceASCWeak = InSourceASC;
 	EffectLevel = InEffectLevel;
 	ExtraMultiplier = InExtraMultiplier;
@@ -205,5 +211,5 @@ bool ALB_SkillProjectile::TryApplyDamage(AActor* Target, const FHitResult& HitRe
 
 	// GE는 InitProjectile에서 이미 채워져 있으므로 Fallback 없음
 	return LBDamageUtility::ApplyHitDamage(SourceASCWeak.Get(), Target, HitDamage, nullptr, EffectLevel,
-	                                       ExtraMultiplier, HitResult, this, this);
+	                                       ExtraMultiplier, HitResult, this, this, LaunchDirection);
 }

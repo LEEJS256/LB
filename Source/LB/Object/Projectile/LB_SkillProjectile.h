@@ -105,6 +105,8 @@ private:
 	bool ShouldDebugDraw() const;
 
 	// ---- 서버 전용 (복제 안 함) ----
+	// HitVFX 등 에셋 참조가 GC되지 않도록 UPROPERTY
+	UPROPERTY(Transient)
 	FLB_DamageType HitDamage;
 
 	TWeakObjectPtr<UAbilitySystemComponent> SourceASCWeak;
