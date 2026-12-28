@@ -39,6 +39,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Attack")
 	TObjectPtr<UAnimMontage> AttackMontage;
 
+	// 지정하면 기본 Montage와 함께 무작위 선택에 포함한다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Attack")
+	TArray<TObjectPtr<UAnimMontage>> AdditionalAttackMontages;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "LB|Attack", meta = (ClampMin = "0.01"))
 	float MontagePlayRate = 1.f;
 
@@ -63,4 +67,7 @@ private:
 
 	// 이번 실행에서 OnMeleeHit을 구독한 Hitbox
 	TWeakObjectPtr<ULB_MeleeHitboxComponent> BoundHitbox;
+
+	// 같은 몬스터가 연속 공격에서 같은 Montage를 고르지 않도록 기억한다.
+	TWeakObjectPtr<UAnimMontage> LastAttackMontage;
 };

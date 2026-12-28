@@ -64,9 +64,21 @@ bool ULB_GA_MonsterMeleeAttack::CanActivateAbility(const FGameplayAbilitySpecHan
 void ULB_GA_MonsterMeleeAttack::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
-	if (!AttackMontage)
+	TArray<UAnimMontage*, TInlineAllocator<4>> AvailableMontages;
+	if (AttackMontage)
 	{
-		UE_LOG(LogLB, Warning, TEXT("%s: AttackMontage is not set."), *GetName());
+		AvailableMontages.Add(AttackMontage);
+	}
+	for (UAnimMontage* Montage : AdditionalAttackMontages)
+	{
+		if (Montage)
+		{
+			AvailableMontages.AddUnique(Montage);
+		}
+	}
+	if (AvailableMontages.IsEmpty())
+	{
+		UE_LOG(LogLB, Warning, TEXT("%s: No attack montage is configured."), *GetName());
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
@@ -89,9 +101,14 @@ void ULB_GA_MonsterMeleeAttack::ActivateAbility(const FGameplayAbilitySpecHandle
 		}
 	}
 
-	// 시작 Section·콤보 입력 없이 Montage를 처음부터 한 번 재생
+	// 서버에서 이번 공격에 사용할 Montage를 고르고 기존 ASC 경로로 재생을 복제한다.
+	if (AvailableMontages.Num() > 1)
+	{
+		AvailableMontages.RemoveSwap(LastAttackMontage.Get(), EAllowShrinking::No);
+	}
+	UAnimMontage* ChosenMontage = AvailableMontages[FMath::RandRange(0, AvailableMontages.Num() - 1)];
 	UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-		this, NAME_None, AttackMontage, MontagePlayRate);
+		this, NAME_None, ChosenMontage, MontagePlayRate);
 	if (!MontageTask)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
@@ -103,6 +120,7 @@ void ULB_GA_MonsterMeleeAttack::ActivateAbility(const FGameplayAbilitySpecHandle
 	MontageTask->OnInterrupted.AddDynamic(this, &ULB_GA_MonsterMeleeAttack::OnMontageCancelled);
 	// 재생 실패(AnimInstance 없음 등) 시에도 OnCancelled가 동기 호출되어 즉시 종료·정리됨
 	MontageTask->OnCancelled.AddDynamic(this, &ULB_GA_MonsterMeleeAttack::OnMontageCancelled);
+	LastAttackMontage = ChosenMontage;
 	MontageTask->ReadyForActivation();
 }
 
