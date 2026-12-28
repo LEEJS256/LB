@@ -52,3 +52,10 @@
 *.slnx
 *.sln.DotSettings.user
 .vs/
+# NarshaMCP: files this PC writes (do not commit)
+.narshamcp/
+.uecodegen/
+Plugins/NarshaMCP/Content/Python/
+Plugins/NarshaMCP/MCP/config/config.local.ini
+Plugins/NarshaMCP/Config/config.local.ini
+narshamcp.exe.WebView2/
