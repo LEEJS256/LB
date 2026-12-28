@@ -60,7 +60,8 @@ struct FLB_STT_ActivateAbilityAndWaitInstanceData
 };
 
 /**
- * 범위 안의 현재 CombatTarget에게 근접 공격을 한 번 요청하고, 해당 Spec Handle의 종료를 기다린다.
+ * 범위 안의 현재 CombatTarget에게 사용 가능한 전용 스킬(MonsterData 순서) → 기본공격 순으로 활성화를 시도하고,
+ * 처음 시작된 Spec Handle의 종료만 기다린다. 시작되지 않은 시도는 구독·결과를 버리고 다음 후보로 넘어간다.
  * 정상 종료만 Succeeded, 요청 실패·취소 종료·Target 상실/사망·몬스터 사망·Timeout은 Failed.
  * 실패나 ExitState에서는 이 Task가 시작한 실행만 취소하며 피해는 Ability가 담당한다
  */

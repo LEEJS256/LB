@@ -78,32 +78,75 @@ EStateTreeRunStatus FLB_STT_ActivateAbilityAndWait::EnterState(FStateTreeExecuti
 		return EStateTreeRunStatus::Failed;
 	}
 
-	AIController->StopMovement();
-
 	UAbilitySystemComponent* ASC = Monster->GetAbilitySystemComponent();
-	const FGameplayAbilitySpecHandle SpecHandle = Monster->FindMeleeAttackSpecHandle();
-	const FGameplayAbilitySpec* Spec = ASC ? ASC->FindAbilitySpecFromHandle(SpecHandle) : nullptr;
-
-	// 이미 실행 중인 Spec의 종료를 이번 실행으로 오인하지 않도록 요청하지 않음
-	if (!Spec || Spec->IsActive())
+	if (!ASC)
 	{
 		return EStateTreeRunStatus::Failed;
 	}
 
-	// 동기 종료도 수집하도록 요청 전에 구독. 이 몬스터 ASC의 이번 Handle 종료만 이번 결과에 기록
-	const TSharedPtr<FLB_AbilityExecutionResult> ExecutionResult = MakeShared<FLB_AbilityExecutionResult>();
-	InstanceData.ExecutionResult = ExecutionResult;
-	InstanceData.SpecHandle = SpecHandle;
-	InstanceData.AttackTarget = Target;
-	InstanceData.ElapsedTime = 0.f;
-	InstanceData.SubscribedASC = ASC;
-	InstanceData.AbilityEndedHandle = ASC->OnAbilityEnded.AddStatic(&FLB_STT_ActivateAbilityAndWait::OnAbilityEnded,
-		TWeakPtr<FLB_AbilityExecutionResult>(ExecutionResult), SpecHandle);
+	// 지금 사용할 수 있는 전용 스킬(MonsterData 순서) 뒤에 기본공격을 붙인다. 쿨타임 중인 후보는 이미 제외되어 대기 없이 다음 후보로 넘어감
+	TArray<FGameplayAbilitySpecHandle> Candidates;
+	Monster->CollectAttackSkillCandidates(Target, Candidates);
 
-	// 방향 확정과 활성화는 RequestMeleeAttack이 한 번에 처리
-	if (!Monster->RequestMeleeAttack(Target))
+	// 이미 실행 중인 기본공격 Spec의 종료를 이번 실행으로 오인하지 않도록 후보에서 제외
+	const FGameplayAbilitySpecHandle MeleeHandle = Monster->FindMeleeAttackSpecHandle();
+	const FGameplayAbilitySpec* MeleeSpec = ASC->FindAbilitySpecFromHandle(MeleeHandle);
+	if (MeleeSpec && !MeleeSpec->IsActive())
 	{
+		Candidates.AddUnique(MeleeHandle);
+	}
+
+	if (Candidates.IsEmpty())
+	{
+		return EStateTreeRunStatus::Failed;
+	}
+
+	AIController->StopMovement();
+
+	TSharedPtr<FLB_AbilityExecutionResult> ExecutionResult;
+	FGameplayAbilitySpecHandle SpecHandle;
+	bool bStarted = false;
+	for (const FGameplayAbilitySpecHandle& CandidateHandle : Candidates)
+	{
+		// 이전 시도가 활성화 도중 이 Spec을 실행시켰을 수 있으므로 시도 직전에 다시 확인
+		const FGameplayAbilitySpec* CandidateSpec = ASC->FindAbilitySpecFromHandle(CandidateHandle);
+		if (!CandidateSpec || CandidateSpec->IsActive())
+		{
+			continue;
+		}
+
+		// 동기 종료도 수집하도록 요청 전에 구독. 시도마다 새 결과를 만들어 이전 후보의 종료가 섞이지 않게 함
+		ExecutionResult = MakeShared<FLB_AbilityExecutionResult>();
+		InstanceData.ExecutionResult = ExecutionResult;
+		InstanceData.SpecHandle = CandidateHandle;
+		InstanceData.AttackTarget = Target;
+		InstanceData.ElapsedTime = 0.f;
+		InstanceData.SubscribedASC = ASC;
+		InstanceData.AbilityEndedHandle = ASC->OnAbilityEnded.AddStatic(&FLB_STT_ActivateAbilityAndWait::OnAbilityEnded,
+			TWeakPtr<FLB_AbilityExecutionResult>(ExecutionResult), CandidateHandle);
+
+		// 방향 확정과 활성화는 RequestAttackAbility가 한 번에 처리
+		const bool bAccepted = Monster->RequestAttackAbility(Target, CandidateHandle);
+		if (bAccepted || ExecutionResult->bEnded)
+		{
+			SpecHandle = CandidateHandle;
+			bStarted = true;
+			break;
+		}
+
+		// 시작되지 않은 시도. 구독과 결과를 버리고 다음 후보를 시도 (소유한 실행이 없으므로 취소하지 않음)
 		Cleanup(InstanceData);
+		ExecutionResult.Reset();
+
+		// 시도 중 몬스터·타깃 상태가 바뀌었으면 더 시도하지 않음
+		if (!IsAliveMonster(Monster) || AIController->GetCombatTarget() != Target || !IsAlivePlayerPawn(Target))
+		{
+			return EStateTreeRunStatus::Failed;
+		}
+	}
+
+	if (!bStarted)
+	{
 		return EStateTreeRunStatus::Failed;
 	}
 
@@ -116,7 +159,7 @@ EStateTreeRunStatus FLB_STT_ActivateAbilityAndWait::EnterState(FStateTreeExecuti
 	}
 
 	// 요청은 성공했지만 실행 중이 아니면 기다릴 종료가 없음
-	Spec = ASC->FindAbilitySpecFromHandle(SpecHandle);
+	const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(SpecHandle);
 	if (!Spec || !Spec->IsActive())
 	{
 		Cleanup(InstanceData);
