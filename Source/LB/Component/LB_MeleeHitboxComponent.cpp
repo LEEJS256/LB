@@ -3,6 +3,7 @@
 
 #include "Component/LB_MeleeHitboxComponent.h"
 
+#include "DrawDebugHelpers.h"
 #include "GameplayEffect.h"
 #include "LB.h"
 #include "GameFramework/Pawn.h"
@@ -81,6 +82,7 @@ void ULB_MeleeHitboxComponent::BeginHitWindow(const FLB_MeleeHitboxSettings& Set
 
 	HitActors.Reset();
 	CurrentHitDamage = HitDamage;
+	CurrentSwingAngle = Settings.SwingAngle;
 	bHitWindowActive = true;
 
 	SetGenerateOverlapEvents(true);
@@ -151,6 +153,19 @@ void ULB_MeleeHitboxComponent::SetAttackDirectionX(float DirectionX)
 	AttackDirectionX = DirectionX > 0.f ? 1.f : -1.f;
 }
 
+FVector ULB_MeleeHitboxComponent::MakeSwingDirection(float SwingAngle, float DirectionX)
+{
+	// 정확히 수직이면 좌우 정보가 사라져 왼쪽 공격에서 이펙트가 뒤집히지 않으므로 1도만 앞으로 기울인다
+	if (FMath::IsNearlyEqual(FMath::Abs(SwingAngle), 90.f, 1.f))
+	{
+		SwingAngle = SwingAngle > 0.f ? 89.f : -89.f;
+	}
+
+	const float Rad = FMath::DegreesToRadians(SwingAngle);
+	const float Sign = DirectionX < 0.f ? -1.f : 1.f;
+	return FVector(Sign * FMath::Cos(Rad), 0.f, FMath::Sin(Rad)).GetSafeNormal();
+}
+
 void ULB_MeleeHitboxComponent::EndHitWindow()
 {
 	DeactivateHitWindow();
@@ -169,6 +184,7 @@ void ULB_MeleeHitboxComponent::DeactivateHitWindow()
 	SetGenerateOverlapEvents(false);
 	HitActors.Reset();
 	CurrentHitDamage = FLB_DamageType();
+	CurrentSwingAngle = 0.f;
 }
 
 bool ULB_MeleeHitboxComponent::ShouldDebugDraw() const
@@ -237,6 +253,11 @@ void ULB_MeleeHitboxComponent::TryRegisterHit(AActor* OtherActor, UPrimitiveComp
 	if (ShouldDebugDraw())
 	{
 		DrawDebugSphere(GetWorld(), HitResult.Location, 15.f, 8, FColor::Yellow, false, 1.f);
+
+		// 휘두르는 방향 (히트 이펙트 방향)
+		const FVector Swing = GetSwingDirection() * 60.f;
+		DrawDebugDirectionalArrow(GetWorld(), HitResult.Location - Swing, HitResult.Location + Swing, 40.f,
+		                          FColor::Cyan, false, 1.f, 0, 3.f);
 	}
 #endif
 	

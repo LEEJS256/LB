@@ -30,6 +30,13 @@ struct FLB_MeleeHitboxSettings
 	// None이면 Character 축 기준. 지정한 Socket이 Mesh에 없으면 Character 축 기준으로 대체
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Hitbox")
 	FName SocketName = NAME_None;
+
+	// 칼이 휘둘러지는 방향 (도, 화면 XZ 평면). 히트 이펙트 회전용이고 판정에는 영향 없음
+	// 0 = 앞으로 수평, 90 = 올려베기, -90 = 내려베기, -45 = 앞쪽 아래 대각선, 180 = 뒤로 되돌려 베기
+	// 오른쪽을 볼 때 기준으로 적으면 왼쪽 공격에서는 자동으로 좌우 반전
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LB|Hitbox",
+		meta = (ClampMin = "-180.0", ClampMax = "180.0", UIMin = "-180.0", UIMax = "180.0", Units = "Degrees"))
+	float SwingAngle = 0.f;
 };
 
 /**
@@ -68,6 +75,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "LB|Hitbox")
 	float GetAttackDirectionX() const { return AttackDirectionX; }
 
+	// 현재 판정 구간의 휘두르는 방향 (월드 단위 벡터, 좌우 반전 포함)
+	UFUNCTION(BlueprintPure, Category = "LB|Hitbox")
+	FVector GetSwingDirection() const { return MakeSwingDirection(CurrentSwingAngle, AttackDirectionX); }
+
+	// SwingAngle(도) + 좌우 부호 → XZ 평면 방향. 에디터 미리보기에서도 사용
+	static FVector MakeSwingDirection(float SwingAngle, float DirectionX);
+
 	// 서버에서만 브로드캐스트. 한 판정 구간에서 대상당 1회
 	UPROPERTY(BlueprintAssignable, Category = "LB|Hitbox")
 	FLB_OnMeleeHit OnMeleeHit;
@@ -105,6 +119,9 @@ private:
 	
 	// 현재 판정 구간의 피해 설정. 구간 종료 시 기본값으로 초기화
 	FLB_DamageType CurrentHitDamage;
+
+	// 현재 판정 구간의 SwingAngle
+	float CurrentSwingAngle = 0.f;
 	
 	
 	// Character-space 판정의 X 공격 방향. +1(Right) 또는 -1(Left)
