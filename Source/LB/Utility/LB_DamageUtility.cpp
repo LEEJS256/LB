@@ -5,6 +5,7 @@
 #include "Data/LB_DA_HitVFXInfo.h"
 #include "GameFramework/Character.h"
 #include "GameplayEffect.h"
+#include "GameplayEffectTypes.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "LB.h"
 #include "Subsystem/LB_HitStopSubsystem.h"
@@ -40,6 +41,30 @@ namespace
 		SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC);
 	}
 
+	// 각도 한 개를 1~361로 바꿔 담는다. 0은 비어 있음. 두 개를 묶어도 최대 131,043이라 float에서 정확히 유지된다
+	constexpr int32 AngleCodeBase = 362;
+
+	int32 EncodeAngle(const FVector& Direction)
+	{
+		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Direction.Z, Direction.X));
+		return FMath::Clamp(FMath::RoundToInt32(Angle), -180, 180) + 181;
+	}
+
+	void DecodeAngles(float Packed, TArray<FVector>& OutDirections)
+	{
+		int32 Code = FMath::RoundToInt32(Packed);
+		while (Code > 0)
+		{
+			const int32 AngleCode = Code % AngleCodeBase;
+			Code /= AngleCodeBase;
+			if (AngleCode == 0)
+				continue;
+
+			const float Rad = FMath::DegreesToRadians(static_cast<float>(AngleCode - 181));
+			OutDirections.Add(FVector(FMath::Cos(Rad), 0.f, FMath::Sin(Rad)));
+		}
+	}
+
 	/**
 	 * 히트스톱. 서버는 여기서 바로 적용하고(몽타주 노티파이/루트모션 타이밍을 클라와 맞추기 위해),
 	 * 클라이언트들은 GameplayCue.HitStop(ULB_GCN_HitStop)을 받아서 각자 적용한다.
@@ -70,11 +95,13 @@ namespace
 	/**
 	 * 타격음 + 히트 이펙트. 서버가 피격 대상 ASC에서 GameplayCue.HitSound를 Execute → 각 클라(리슨 서버 포함)의 ULB_GCN_HitSound가 재생.
 	 * 사운드 태그 = AggregatedSourceTags, 히트 이펙트 DA = SourceObject, 타격 방향 = Normal (Cue 파라미터와 함께 복제됨)
+	 * 추가 방향 = RawMagnitude / NormalizedMagnitude (PackExtraHitDirections)
 	 * Cue를 따로 만들지 않는 이유: Execute Cue는 Unreliable Multicast라 한 액터에서 한 번에 2개까지만 전송된다(net.MaxRPCPerNetUpdate).
 	 * HitStop + HitSound로 이미 2개라서 세 번째 Cue는 클라에서 누락될 수 있다
 	 */
 	void TriggerHitCue(UAbilitySystemComponent* SourceASC, UAbilitySystemComponent* TargetASC, AActor* EffectCauser,
-	                   const FHitResult& HitResult, const FLB_DamageType& HitDamage, const FVector& HitDirection)
+	                   const FHitResult& HitResult, const FLB_DamageType& HitDamage, const FVector& HitDirection,
+	                   TConstArrayView<FVector> ExtraHitDirections)
 	{
 		const AActor* Victim = TargetASC->GetAvatarActor();
 		if (!Victim)
@@ -97,10 +124,31 @@ namespace
 			}
 			CueParams.Normal = Direction.GetSafeNormal();
 			CueParams.SourceObject = HitDamage.HitVFX.Get();
+			LBDamageUtility::PackExtraHitDirections(ExtraHitDirections, CueParams);
 		}
 
 		TargetASC->ExecuteGameplayCue(TAG_GameplayCue_HitSound, CueParams);
 	}
+}
+
+void LBDamageUtility::PackExtraHitDirections(TConstArrayView<FVector> Directions, FGameplayCueParameters& OutParams)
+{
+	int32 Codes[MaxExtraHitDirections] = {};
+	const int32 Num = FMath::Min(Directions.Num(), MaxExtraHitDirections);
+	for (int32 i = 0; i < Num; ++i)
+	{
+		Codes[i] = EncodeAngle(Directions[i]);
+	}
+
+	OutParams.RawMagnitude = static_cast<float>(Codes[0] + Codes[1] * AngleCodeBase);
+	OutParams.NormalizedMagnitude = static_cast<float>(Codes[2] + Codes[3] * AngleCodeBase);
+}
+
+void LBDamageUtility::UnpackExtraHitDirections(const FGameplayCueParameters& Params, TArray<FVector>& OutDirections)
+{
+	OutDirections.Reset();
+	DecodeAngles(Params.RawMagnitude, OutDirections);
+	DecodeAngles(Params.NormalizedMagnitude, OutDirections);
 }
 
 bool LBDamageUtility::CanApplyDamage(const UAbilitySystemComponent* SourceASC,
@@ -131,7 +179,8 @@ bool LBDamageUtility::CanApplyDamage(const UAbilitySystemComponent* SourceASC,
 bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor* TargetActor,
                                      const FLB_DamageType& HitDamage, TSubclassOf<UGameplayEffect> FallbackEffect,
                                      float EffectLevel, float ExtraMultiplier, const FHitResult& HitResult,
-                                     AActor* EffectCauser, const UObject* LogContext, const FVector& HitDirection)
+                                     AActor* EffectCauser, const UObject* LogContext, const FVector& HitDirection,
+                                     TConstArrayView<FVector> ExtraHitDirections)
 {
 	if (!SourceASC || !IsValid(TargetActor))
 		return false;
@@ -169,7 +218,7 @@ bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor*
 	if (!bTargetInvincible)
 	{
 		TriggerHitStop(SourceASC, TargetASC, EffectCauser, HitDamage.HitStopDuration);
-		TriggerHitCue(SourceASC, TargetASC, EffectCauser, HitResult, HitDamage, HitDirection);
+		TriggerHitCue(SourceASC, TargetASC, EffectCauser, HitResult, HitDamage, HitDirection, ExtraHitDirections);
 	}
 
 	return true;
