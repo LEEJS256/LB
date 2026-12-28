@@ -1,0 +1,22 @@
+steps:
+  - id: E01
+    before_commit: CT-002
+    title: 구르기 스킬과 바닥 예고 에셋 연결
+    items:
+      - target: /Game/LB/Data/DA_Monster_CryptGuardZombie
+        action: MonsterStomp 파생 BP를 만들고 StartupGA와 AttackSkills에 등록한다. 발동 거리는 현재 StateTree의 공통 근접 범위 안에서 설정하고 실제 충격파 반경은 별도로 맞춘다. Cooldown.Monster.CryptGuardStomp를 부여하는 10초 Duration GE와 전용 Montage를 지정한다.
+        expected: 기존 내려치기와 근접 발 구르기, 사망 GA는 유지되고 충격파 스킬만 추가된다.
+      - target: /Game/LB/Animation/Montage/AM_CryptGuardZombie_ShockwaveStomp
+        action: Motion_103_Angry_Stomp의 첫 구르기를 사용해 발을 들기 시작할 때 Telegraph, 땅에 닿는 프레임에 Impact Notify를 하나씩 둔다. GameplayCue.Monster.Stomp.Telegraph의 바닥 표시를 서버에서 전달받은 중심·반경에 맞춰 연결한다.
+        expected: 발 들기와 바닥 표시가 같은 공격을 예고하고 착지 직후 다시 접근할 틈이 있다. 기존 근접 발 구르기는 종전 타격 구간을 사용한다.
+  - id: E02
+    before_commit: CT-002
+    title: 교체 테스트의 범위·쿨타임·중단 통합 PIE
+    items:
+      - target: /Game/LB/Maps/Stages/Stage01/Lvl_Stage01_Elite_Blockout
+        action: PIE 테스트에서만 Elite_Lead를 CryptGuardZombie로 교체하고 Listen Server + Client 1을 실행한다. 호스트와 원격 플레이어를 범위 안팎 및 같은 XY에서 다른 높이에 번갈아 둔다.
+        expected: 양쪽 화면의 표시 위치와 크기가 실제 경계와 일치한다. 착지 순간 범위 안의 적만 각 한 번 피해를 받는다.
+      - action: 착지 전에 경비병 사망, Montage 강제 중단·정지로 Timeout, 타깃 Logout을 유도한다. 정상 착지 시에는 쿨타임 중 근접 기본공격과 사거리 밖 추적을 반복한다.
+        expected: 중단된 스킬은 바닥 표시를 지우고 피해를 주지 않는다. 정상 스킬은 10초 쿨타임 동안 재발동하지 않으며 기본공격과 추적은 이어진다.
+      - action: 테스트 교체를 복원하고 기본 편성의 SkeletonGuardian을 한 번 검증한다.
+        expected: Elite_Lead의 디스크 기본값은 SkeletonGuardian이고 방패 반격과 고유 쿨타임은 유지된다.

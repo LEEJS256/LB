@@ -1,0 +1,23 @@
+id: CT-001
+title: 착지 충격파의 서버 판정과 예고 범위 수명
+goal: |
+  ULB_GA_MonsterStomp을 ULB_GA_MonsterAttackSkill에서 파생한다. BP에서 Radius, HeightTolerance, 피해 설정을 제공하며 bool BeginTelegraph(), void ApplyStompImpact(), void EndTelegraph()를 구현한다.
+  BeginTelegraph는 서버에서 유효한 지면 중심과 양수 유한 반경을 한 번 고정해 GameplayCue.Monster.Stomp.Telegraph에 Location과 RawMagnitude로 전달한다. 땅 위치를 확인할 수 없으면 예고와 피해 없이 해당 실행을 종료한다.
+  착지는 같은 중심·반경과 높이 범위에서 플레이어 Pawn을 서버 조회한다. 보이는 XY 중심 경계로 최종 판정하고 Actor 단위로 중복을 제거한다. 팀·생존·무적은 기존 피해 경로를 재사용하고, 매 실행 최대 한 번만 질의·피해를 적용한다. 착지·종료·취소에서 예고 Cue를 멱등 제거한다.
+  Cooldown.Monster.CryptGuardStomp을 등록해 전용 Duration GE에서 사용하도록 한다.
+done_when:
+  - 예고와 피해가 동일한 값의 중심·반경을 사용하고 영역 밖과 다른 높이는 제외된다.
+  - 복수 컴포넌트와 반복 호출에도 한 착지에서 플레이어별 피해는 최대 한 번이다.
+  - 착지 전 중단 시 예고만 제거되며 피해가 발생하지 않는다.
+  - 개별 GAS 쿨타임과 기존 스킬·기본공격 선택이 유지된다.
+allow:
+  - Source/LB/GAS/GA/LB_GA_MonsterStomp.h
+  - Source/LB/GAS/GA/LB_GA_MonsterStomp.cpp
+  - Source/LB/Utility/LB_NativeGameplayTag.h
+  - Source/LB/Utility/LB_NativeGameplayTag.cpp
+context:
+  - Source/LB/GAS/GA/LB_GA_MonsterAttackSkill.h
+  - Source/LB/Utility/LB_DamageUtility.h
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor

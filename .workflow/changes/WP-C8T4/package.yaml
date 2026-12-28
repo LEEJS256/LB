@@ -1,0 +1,12 @@
+id: WP-C8T4
+title: Stage01 타락한 경비병 충격파 구르기
+branch: feature/stage01-crypt-guard-stomp
+base: master
+description: |
+  CryptGuardZombie에 발 구르기 예고와 착지 순간의 서버 범위 공격을 가진 전용 스킬을 추가한다.
+  WP-G5R2의 스킬 선택·복제·개별 쿨타임 실행을 재사용하고 기존 기본공격과 Elite 방 기본 편성을 유지한다.
+  배치 확정, 보스 패턴과 장거리 스킬은 후속 범위다.
+verify:
+  - name: 에디터 종료 후 LBEditor 통합 빌드
+    use: build-editor
+  - manual: editor-guide E01~E02 결과와 보호 에셋 변경을 검토한다.

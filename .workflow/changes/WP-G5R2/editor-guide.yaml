@@ -1,0 +1,29 @@
+steps:
+  - id: E01
+    before_commit: CT-002
+    title: 기존 일반몹 공격과 이동 회귀
+    items:
+      - target: /Game/LB/Maps/Stages/Stage01/Lvl_Stage01_Dungeon
+        action: Listen Server + Client 1에서 Farm의 일반몹을 사거리 안팎으로 유도하고 근접공격·Recover·재추적을 확인한다.
+        expected: 기존 스킬 없는 DA에서도 공격과 추적이 이어지고 쿨타임 전용 대기가 생기지 않는다.
+  - id: E02
+    before_commit: CT-005
+    title: 수호기사 방패 반격 에셋 연결
+    items:
+      - target: /Game/LB/Data/DA_Monster_SkeletonGuardian
+        action: ShieldCounter BP를 만들고 기존 StartupGA에 추가한 뒤 AttackSkills에 등록한다. 발동 거리는 현재 StateTree의 공통 근접 X·Y·Z 범위 안에서 설정한다. 스킬 쿨타임에 Cooldown.Monster.ShieldCounter를 부여하는 8초 Duration GE를 연결하고 방어 구간용 State.Monster.Guarding GE를 별도로 지정한다.
+        expected: 기존 기본공격 GA와 사망 GA, 기본 밀치기·베기 Montage는 유지되고 스킬 Spec과 쿨타임만 추가된다.
+      - target: /Game/LB/Animation/Montage/AM_SkeletonGuardian_ShieldCounter
+        action: SkeletonGuardian 원본 Block 계열에서 짧은 자세를 고른 뒤 A220_Shield_Push_Left에 연결한다. DefaultSlot을 쓰고 방어 Notify 구간과 기존 근접 타격 구간을 겹치지 않게 배치한다. 짧은 준비와 회복을 보며 반각·배율을 조정한다.
+        expected: 방패를 들 때 방어가 열리고 밀치기 타격 전에 닫힌다. 양쪽 화면에서 기본 밀치기와 스킬 준비 자세가 구분된다.
+  - id: E03
+    before_commit: CT-005
+    title: 방패 방향과 쿨타임·중단 통합 PIE
+    items:
+      - target: /Game/LB/Maps/Stages/Stage01/Lvl_Stage01_Elite_Blockout
+        action: Listen Server + Client 1에서 호스트와 원격 플레이어를 번갈아 타깃으로 둔다. 근접 범위 안팎과 쿨타임 전후를 비교한다. 테스트 세션에 수호기사 개체를 하나 추가해 다른 개체의 쿨타임을 관찰한다.
+        expected: 쿨타임 중 기본공격·추적이 이어지고, 만료 후 스킬 조건을 만족하면 다시 사용한다. 두 개체의 쿨타임은 분리된다.
+      - action: 수호기사의 좌우 방향마다 같은 기본공격을 정면, 측후방, 방어 종료 뒤에 사용한다. 파티원 역할을 교대하고 방패 앞에서 옆으로 돌아 공격을 잇는 동선을 플레이한다.
+        expected: 방어 중 정면에서만 피해가 줄고 일반 피격 경직이 발생하지 않는다. 측후방이나 방어가 끝난 뒤에는 기존 피해와 경직이 적용된다.
+      - action: 서버 PIE에서 임시 디버그 조작으로 Montage 중단, 수호기사 사망, 타깃 사망·Logout, Montage 재생 정지로 Timeout을 각각 유도한다. 세션 종료 전 임시 배치를 제거한다.
+        expected: 방어 GE와 Hitbox가 남지 않는다. 커밋 후 중단이면 쿨타임이 유지되고 타깃이 유효할 때 정상적으로 재판단한다.

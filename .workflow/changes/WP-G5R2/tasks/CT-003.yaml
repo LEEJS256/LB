@@ -1,0 +1,23 @@
+id: CT-003
+title: 몬스터 전용 공격 Ability와 스킬별 GAS 쿨타임
+goal: |
+  ULB_GA_MonsterAttackSkill을 ULB_GA_MonsterMeleeAttack의 서버 전용 파생으로 만든다. 기본공격의 정확 일치 태그 대신 Ability.Monster.Attack.Skill 태그를 사용하고 기존 Montage·타격·종료 계약을 재사용한다.
+  bool CanActivateAbility(...) const 재정의에서 유효한 Duration 쿨타임 GE와 고유 쿨타임 태그 설정을 요구하고 GAS의 기본 쿨타임 검사를 따른다. 기본 CommitAbility 성공 시 해당 ASC의 쿨타임을 시작한다. State.Monster.Guarding과 Cooldown.Monster.ShieldCounter를 등록한다.
+  ULB_GA_HitReact의 취소·차단 태그에 전용 스킬 분류를 추가해 기존 근접공격과 같은 피격 중단 규칙을 적용한다.
+done_when:
+  - 기본공격의 정확 일치 조회가 전용 스킬을 세지 않는다.
+  - 쿨타임 태그는 해당 스킬과 해당 몬스터 ASC만 막는다.
+  - 요청 거부는 쿨타임을 소비하지 않고 커밋 후 취소는 시작된 쿨타임을 유지한다.
+  - 기존 기본공격의 피격 취소·차단 계약이 유지된다.
+allow:
+  - Source/LB/GAS/GA/LB_GA_MonsterAttackSkill.h
+  - Source/LB/GAS/GA/LB_GA_MonsterAttackSkill.cpp
+  - Source/LB/GAS/GA/LB_GA_HitReact.cpp
+  - Source/LB/Utility/LB_NativeGameplayTag.h
+  - Source/LB/Utility/LB_NativeGameplayTag.cpp
+context:
+  - Source/LB/GAS/GA/LB_GA_MonsterMeleeAttack.h
+  - Source/LB/GAS/GA/LB_GA_MonsterMeleeAttack.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor

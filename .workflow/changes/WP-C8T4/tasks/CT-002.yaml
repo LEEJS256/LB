@@ -1,0 +1,19 @@
+id: CT-002
+title: 발 구르기 Montage의 예고와 착지 이벤트
+goal: |
+  ULB_AN_MonsterStompPhase에 Telegraph와 Impact 두 단계를 추가한다. Notify(USkeletalMeshComponent*, UAnimSequenceBase*, const FAnimNotifyEventReference&)는 서버가 평가하는 현재 Montage에서 활성 ULB_GA_MonsterStomp 소유 실행을 확인한 뒤 해당 함수를 호출한다.
+  착지는 명시적인 Impact Notify에서만 발생한다. Notify 종료, Montage Blend Out, 중단, 사망 시에는 착지를 합성하지 않고 기반 Ability의 정리 경로를 사용한다.
+done_when:
+  - 기본 근접 발 구르기와 전용 스킬의 Notify가 서로의 Ability를 호출하지 않는다.
+  - 착지 전에 끊거나 오래된 Notify가 들어와도 새 피해가 발생하지 않는다.
+  - GE 적용과 종료 정리는 기존 서버 Ability 경로에 남고 클라이언트는 Cue와 Montage를 표시한다.
+allow:
+  - Source/LB/Animation/LB_AN_MonsterStompPhase.h
+  - Source/LB/Animation/LB_AN_MonsterStompPhase.cpp
+context:
+  - Source/LB/GAS/GA/LB_GA_MonsterStomp.h
+  - Source/LB/Animation/LB_AnimNotifyState_MeleeHitWindow.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: E01~E02에서 표시 경계, 타격 중복 방지, 착지 전 취소를 검토한다.

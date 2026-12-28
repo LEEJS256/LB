@@ -10,6 +10,12 @@ WP-N4L7의 공용 AnimBP·사망·드롭과 WP-S4C8의 근접 AI를 활용해 [W
 
 Farm 9마리 추적과 인식 통합 PIE를 통과한 뒤 공격 전 대치·공격 후 행동을 별도 WP로 다룬다.
 
+## Stage01 엘리트 스킬
+
+1. `feature/stage01-elite-monsters`의 두 엘리트 에셋과 Elite 방 편성이 master에 반영됐는지 확인한다.
+2. 최신 master에서 [WP-G5R2 방패 반격](../changes/WP-G5R2/execution-guide.md)을 시작한다. 공용 스킬 선택과 개별 쿨타임을 연결하고 방패 반격 통합 PIE를 마친다.
+3. WP-G5R2의 PR이 머지된 최신 master에서 [WP-C8T4 충격파 구르기](../changes/WP-C8T4/execution-guide.md)를 시작한다. 기존 선택 구조를 재사용하고 `Elite_Lead`를 테스트 세션에서만 교체해 충격파를 검증한다.
+
 ## 기존 프로토타입 기록
 
 별도 월드 기능 대기열: [항아리 파괴·Loot 및 던전 방 전환](world-prototype.md).

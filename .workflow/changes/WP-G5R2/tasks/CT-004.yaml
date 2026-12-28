@@ -1,0 +1,23 @@
+id: CT-004
+title: 방패 반격의 준비 자세와 방어 구간 수명
+goal: |
+  ULB_GA_MonsterShieldCounter를 ULB_GA_MonsterAttackSkill에서 파생한다. bool BeginGuardWindow(), void EndGuardWindow(), bool ShouldReduceFrontalHit(const AActor* Attacker) const, float GetFrontalDamageMultiplier() const를 제공한다.
+  BeginGuardWindow는 활성 서버 Ability가 소유한 구간에 State.Monster.Guarding을 부여하는 설정 GE를 한 번 적용하고 핸들을 기록한다. NotifyEnd 및 EndAbility는 자기 핸들만 멱등 제거한다. 방어 판정은 태그·실행 유효성, 확정된 CombatDirectionX와 공격자까지의 XY 각도를 확인한다. 정면 반각과 피해 배율을 BP 기본값으로 노출한다.
+  ULB_ANS_MonsterGuardWindow는 해당 메시의 현재 Montage 실행 소유 Ability에 Begin/End를 전달한다. Notify 에셋에 개체별 상태를 저장하지 않는다. 동작이 끝난 뒤 기존 근접 Hitbox Notify로 밀치기를 한 번 처리한다.
+done_when:
+  - 방어 태그는 준비 구간에만 유효하고 타격 구간 전에 해제된다.
+  - 취소와 사망, Montage 중단 시에도 빈 핸들 또는 이전 실행을 잘못 정리하지 않는다.
+  - 좌우 방향과 XY 각도로 정면·측후방을 구분하고 위치가 겹치거나 유효하지 않으면 방어하지 않는다.
+  - 기본 밀치기의 태그·Montage 후보와 판정은 기존대로 유지된다.
+allow:
+  - Source/LB/GAS/GA/LB_GA_MonsterShieldCounter.h
+  - Source/LB/GAS/GA/LB_GA_MonsterShieldCounter.cpp
+  - Source/LB/Animation/LB_ANS_MonsterGuardWindow.h
+  - Source/LB/Animation/LB_ANS_MonsterGuardWindow.cpp
+context:
+  - Source/LB/GAS/GA/LB_GA_MonsterAttackSkill.h
+  - Source/LB/Character/Monster/LB_MeleeMonster.h
+  - Source/LB/Animation/LB_AnimNotifyState_MeleeHitWindow.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
