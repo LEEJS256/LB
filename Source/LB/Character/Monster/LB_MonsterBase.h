@@ -5,7 +5,8 @@
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
-#include "GameplayEffectTypes.h" 
+#include "GameplayEffectTypes.h"
+#include "Data/LB_MonsterDataAsset.h"
 #include "LB_MonsterBase.generated.h"
 
 class UAbilitySystemComponent;
@@ -40,6 +41,10 @@ public:
 
 	// 서버에서 사망 완료 신호가 이미 발행되었는지 여부
 	bool IsDefeatNotified() const { return bDefeatNotified; }
+
+	// 정규화된 인식 설정 사본. MonsterData 누락 시 기본값, 비유한·음수는 보정, 역전 구간은 정렬한다
+	UFUNCTION(BlueprintPure, Category = "LB|Awareness")
+	FLB_MonsterAwarenessSettings GetAwarenessSettings() const;
 
 protected:
 	// Called when the game starts or when spawned

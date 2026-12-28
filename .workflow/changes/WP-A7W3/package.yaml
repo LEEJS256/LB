@@ -1,0 +1,13 @@
+id: WP-A7W3
+title: 몬스터 평상시 배회와 전투 인식 및 추적 끊김 수정
+branch: feature/monster-ai-awareness
+base: master
+description: |
+  서버에서 평상시 대기·배회, 거리·피격 인식, 한 번의 주변 전파와 발견 반응을 처리하고 추적 갱신 끊김을 수정한다.
+  기존 AIController, StateTree, GAS와 파티 방 배치 판정을 재사용하고 몬스터별 설정은 Data Asset에 둔다.
+  CombatIdle, 공격 후 행동 변경, 경직·넉백, 포위·후퇴·공격 토큰 및 최종 배치는 제외한다.
+verify:
+  - name: 에디터 종료 후 LBEditor 통합 빌드
+    use: build-editor
+  - manual: 전체 Diff에서 방 전환·피해·공격·사망 계약 보존 및 보호 경로와 수동 에셋 변경 분리 확인
+  - manual: editor-guide E01~E05의 Listen Server + Client 1 결과와 Farm 추적 전후 기록 확인

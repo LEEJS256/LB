@@ -9,6 +9,7 @@
 #include "Data/Dungeon/LB_DungeonLayoutDataAsset.h"
 #include "Dungeon/LB_DungeonRoomMarkers.h"
 #include "Dungeon/LB_DungeonRoomRuntimeManager.h"
+#include "Character/Monster/LB_MonsterBase.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/Pawn.h"
 #include "Misc/Guid.h"
@@ -635,6 +636,63 @@ bool ALB_GameMode::IsPartyCandidate(const APlayerController* PC)
 	}
 	const APlayerState* PS = PC->PlayerState;
 	return IsValid(PS) && !PS->IsSpectator() && !PS->IsOnlyASpectator();
+}
+
+bool ALB_GameMode::IsMonsterRoomActive(const ALB_MonsterBase* Monster) const
+{
+	const UWorld* World = GetWorld();
+	if (!HasAuthority() || !World || !IsValid(Monster) || Monster->GetWorld() != World)
+	{
+		return false;
+	}
+
+	// 던전 미시작(테스트 맵 등): 같은 World면 활성으로 본다.
+	if (!bDungeonStarted)
+	{
+		return true;
+	}
+
+	// 전환·Barrier·실패 처리 중에는 어떤 방도 활성으로 보지 않는다.
+	if (!DungeonGameState || bTransitionLocked || bBarrierActive)
+	{
+		return false;
+	}
+	const FLB_DungeonTransitionSnapshot& Snapshot = DungeonGameState->GetDungeonTransition();
+	if (!ALB_GameState::IsStableDungeonPhase(Snapshot.Phase)
+		|| !Snapshot.PendingRoomId.IsNone()
+		|| Snapshot.CurrentRoomId.IsNone())
+	{
+		return false;
+	}
+
+	if (!RoomRuntimeManager || !RoomRuntimeManager->IsRoomActive()
+		|| RoomRuntimeManager->GetActiveRoomId() != Snapshot.CurrentRoomId)
+	{
+		return false;
+	}
+
+	const ULevel* CurrentLevel = DungeonGameState->GetCurrentRoomLevel();
+	return IsValid(CurrentLevel) && Monster->GetLevel() == CurrentLevel;
+}
+
+bool ALB_GameMode::IsPlayerInMonsterRoom(const ALB_MonsterBase* Monster, const APlayerController* PC) const
+{
+	if (!IsMonsterRoomActive(Monster))
+	{
+		return false;
+	}
+	// 호스트(Listen 로컬)와 원격 Client 공통 조건.
+	if (!IsPartyCandidate(PC) || PC->GetWorld() != GetWorld())
+	{
+		return false;
+	}
+	if (!bDungeonStarted)
+	{
+		return true;
+	}
+	// 현재 방 Entry 배치 완료자만 대상이다(전환 중·미배치·Logout 정리된 Controller 제외).
+	const TWeakObjectPtr<APlayerController> Key(const_cast<APlayerController*>(PC));
+	return CurrentRoomPlaced.Contains(Key);
 }
 
 void ALB_GameMode::GatherParty(TArray<APlayerController*>& OutParty) const

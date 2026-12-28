@@ -15,6 +15,7 @@ class ULB_DungeonLayoutDataAsset;
 class ALB_DungeonRoomRuntimeManager;
 class ULevel;
 class APawn;
+class ALB_MonsterBase;
 
 /**
  * 서버 던전 진행 권한자. 고정 Layout으로 Route를 한 번 게시하고,
@@ -36,6 +37,20 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Dungeon")
 	bool StartDungeon();
+
+	/**
+	 * 서버 전용 조회. Monster가 현재 안정된 활성 방에 속하는지.
+	 * 던전 시작 후: 안정 Phase·Pending 없음·전환 잠금/Barrier 없음·활성 Runtime RoomId == CurrentRoomId·
+	 * Monster Level == 유효한 GetCurrentRoomLevel()을 모두 요구한다. 던전 미시작이면 같은 World만 요구한다.
+	 * 기존 서버 상태만 읽으며 아무것도 변경하지 않는다.
+	 */
+	bool IsMonsterRoomActive(const ALB_MonsterBase* Monster) const;
+
+	/**
+	 * 서버 전용 조회. PC가 Monster 방의 유효한 대상 플레이어인지(호스트·원격 공통 IsPartyCandidate).
+	 * 던전 시작 후에는 IsMonsterRoomActive와 현재 방 배치 완료(CurrentRoomPlaced)를 추가로 요구한다.
+	 */
+	bool IsPlayerInMonsterRoom(const ALB_MonsterBase* Monster, const APlayerController* PC) const;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

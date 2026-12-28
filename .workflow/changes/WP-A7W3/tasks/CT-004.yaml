@@ -1,0 +1,27 @@
+id: CT-004
+title: 서버 전투 참여 상태와 최초 발견 전파
+goal: |
+  ALB_MonsterAIController에 ELB_AwarenessPhase { Passive, Alert, Engaged }, ELB_AwarenessSource { Sight, Damage, Relay }를 선언한다. public ELB_AwarenessPhase RefreshAwareness(), bool TryAlert(APawn* Player, ELB_AwarenessSource Source), FVector GetWanderOrigin() const, bool CanPatrol() const를 제공한다.
+  서버의 준비된 생존 Monster와 ALB_GameMode::IsMonsterRoomActive가 필요하다. CanPatrol은 그 조건과 Passive를 요구한다. 시작 직전 Pawn 위치를 배회 원점으로 한 번 저장한다. StartLogic 내부 첫 Enter도 동작해야 한다. 사망·교체·UnPossess·EndPlay에서 상태, 약한 후보, 만료 시각과 타깃을 지운다.
+  유효 후보는 IsPlayerInMonsterRoom 통과, PC의 현재 Pawn, 유효 PS, ASC Team.Player, Death 없음, Health>0이다. 거리²는 XY, 동률은 낮은 PlayerId 우선이다. Passive의 Refresh는 SightRadius>0 이내(경계 포함) 최단 후보만 Sight로 TryAlert한다.
+  TryAlert는 최초 유효 입력만 수락한다. Damage와 Relay는 인식 거리 제한이 없다. 먼저 Alert와 약한 후보, 서버 월드 시간 기준 DirectDelay(Sight·Damage) 또는 RelayDelay 난수 만료 시각을 한 번 저장한다. Sight·Damage만 그 순간 같은 방·같은 Level의 자신 외 살아 있는 Team.Monster 중 발신자 AllyRadius>0 이내를 한 번 순회해 같은 Pawn으로 TryAlert(Relay)한다. 수신자도 방과 후보를 검증한다.
+  Refresh에서 Alert 후보나 Engaged 타깃이 무효면 같은 방 전체에서 거리 제한 없이 재선정한다. 후보가 없거나 방 비활성이면 Passive로 초기화한다. 유효 대상은 유지하고 교체해도 원래 만료 시각을 유지한다. 만료 시 Engaged로 승격하고 SetCombatTarget한다. GetCombatTarget()은 Engaged의 현재 유효 대상만 반환하며 내부 검증은 재귀 없이 수행한다. SetCombatTarget(nullptr)만으로 참여를 해제하지 않는다.
+done_when:
+  - 호스트와 서버의 원격 PC를 동등하게 검사하며 클라이언트 판정·Tick·상시 동료 검색이 없다.
+  - 최초 발견만 전파하고 Relay 및 중복 입력은 재전파·시간 연장·타깃 탈취를 하지 않는다.
+  - Alert 동안 외부 타깃이 없고 만료 뒤에만 동일 방의 유효한 Pawn을 노출한다.
+  - 사거리 이탈과 이동 실패로 전투가 풀리지 않으며 마지막 후보 상실과 수명 종료는 초기화한다.
+allow:
+  - Source/LB/Controller/LB_MonsterAIController.h
+  - Source/LB/Controller/LB_MonsterAIController.cpp
+context:
+  - Source/LB/GameMode/LB_GameMode.h
+  - Source/LB/Character/Monster/LB_MonsterBase.h
+  - Source/LB/Data/LB_MonsterDataAsset.h
+  - Source/LB/GAS/Attribute/LB_AttributeSet.h
+  - Source/LB/Utility/LB_NativeGameplayTag.h
+  - Source/LB/AI/StateTree/LB_STT_FindTarget.cpp
+verify:
+  - name: 에디터 종료 후 LBEditor 빌드
+    use: build-editor
+  - manual: A→B→C 전파, 동시 입력, Alert 도중 퇴장과 재빙의 순서를 대조한다.

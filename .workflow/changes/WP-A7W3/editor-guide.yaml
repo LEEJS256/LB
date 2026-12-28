@@ -1,0 +1,47 @@
+steps:
+  - id: E01
+    after: CT-001
+    title: 기존 Farm 추적만 분리 검증
+    items:
+      - target: /Game/LB/Maps/Stages/Stage01/Lvl_Stage01_Farm_Blockout
+        action: Listen Server + Client 1에서 9마리가 사거리 밖의 이동 대상을 따라가도록 CT-001 전과 같은 경로를 반복한다. 서버 디버거에서 이전 ID 취소, 새 ID, bMoveFailed, Chase 재진입과 이동속도를 비교한다.
+        expected: 정상 목적지 교체로 Chase가 실패하지 않고 갱신마다 9마리가 180과 0을 반복하지 않는다. 공격 진입이나 실제 장애물 정지는 별도 기록한다.
+      - action: 도달 불가 지점과 즉시 도착, 현재 요청 외부 취소, 도중 사망을 각각 재현한다.
+        expected: 실제 실패는 재판단으로 넘어가며 같은 목적지를 무한 재요청하거나 다른 이동을 중단하지 않는다.
+  - id: E02
+    before: PR
+    title: 데이터와 StateTree 전이 연결
+    items:
+      - target: /Game/LB/Data/DA_Monster_HalfEatenZombie
+        action: 일반 빌드 후 다시 열어 Awareness의 인식 600cm, 전파 500cm, 배회 200cm, 직접 0.3~0.8초, 수신 0.5~1.2초, 대기 2~5초를 확인한다.
+        expected: 기존 Speed 180, 전용 공격 GA와 드롭이 유지된다.
+      - target: /Game/LB/AI/ST_MonsterCombat
+        action: 실제 트리를 확인해 생존 시작점을 AcquireTarget으로 두고 LB Find Target의 AIController Context를 연결한다. 성공은 Chase, 실패는 짧은 대기 뒤 재탐색으로 연결한다. 검색 중 Target 무효나 PlayerAvailable로 재진입하는 전이와 NoTarget 무기한 대기를 제거한다.
+        expected: Running 동안 같은 검색 Task가 유지되고 Alert 만료 전에는 사거리 안에서도 공격하지 않는다. 전체 상태에서 사망 전이가 최우선이다.
+      - target: /Game/LB/AI/ST_MonsterCombat
+        action: 전투 구간만 Target 상실 시 AcquireTarget으로 복귀시킨다. Chase 성공은 Attack, 이동 실패는 짧은 재판단 대기, 정상 공격 종료는 기존 Recover로 유지한다. 기존 공격 실패·Timeout 처리와 범위 바인딩을 확인하고 컴파일·저장한다.
+        expected: 이전 검색 Output에 의존하지 않고 Controller 타깃을 사용한다. 경로 실패로 Alert가 반복되지 않는다.
+  - id: E03
+    before: PR
+    title: 거리 경계와 한 단계 전파
+    items:
+      - action: Listen Server + Client 1에서 두 플레이어를 멀리 두고 대기와 배회를 관찰한다. 배회 반경을 임시로 0으로 두고 같은 높이의 직선 위에 플레이어와 A, B, C를 각각 0, 601, 1101, 1601cm에 둔다. 다른 몬스터와 두 번째 플레이어는 격리한다. 플레이어를 A 쪽으로 1cm 이동한다.
+        expected: 배회는 스폰 원점 기준 200cm 안의 목적지를 사용한다. 601cm에서는 미인식, 600cm에서 A만 직접 발견하고 500cm 떨어진 B만 수신한다. C는 스스로 발견하기 전까지 대기한다.
+      - action: 서버에서 직접·수신 지연 추첨값과 만료 시각을 확인하고 Alert 도중 중복 알림을 준다. 전파 거리 0, 배회 도중 발견, NavMesh 실패도 시험한다.
+        expected: 반응은 각각 설정 범위에서 한 번 추첨되고 평가 주기만큼 지연될 수 있다. 중복 알림으로 연장되지 않는다. 전파 0이면 B는 대기하고 이동 실패 후에도 탐색이 계속된다.
+  - id: E04
+    before: PR
+    title: 피해 인식과 대상 교체
+    items:
+      - action: 서버에서 인식 거리 밖 플레이어의 비치명 피해를 적용한다. 근접은 인식 거리를 임시로 줄여 시험하고 투사체와 HitReact=0 피해도 확인한다. 무적·환경 피해·치명 피해를 따로 비교한다.
+        expected: 실제 생존 피해의 플레이어 Pawn만 최초 후보로 예약되고 주변에 한 번 전파된다. 무적·환경 피해로 참여하지 않으며 사망한 몬스터는 Dead로 간다.
+      - action: 호스트와 원격 플레이어의 역할을 교대한다. 동거리 발견, 600cm 밖 이탈, Alert 및 Chase 중 대상 사망·Logout, 마지막 후보 상실과 재접근을 확인한다.
+        expected: 동률이면 낮은 PlayerId가 우선한다. 같은 방에 유효 후보가 남으면 거리와 무관하게 전투가 유지되며 추가 전파가 없다. 마지막 후보가 사라지면 평상시로 돌아가고 다음 발견은 전파할 수 있다.
+  - id: E05
+    before: PR
+    title: 방 전환과 Farm 통합 회귀
+    items:
+      - action: Listen Server + Client 1에서 정상 입장, 늦은 합류 전후, 준비 보고 Timeout, 전환 중 Logout과 재방문을 확인한다. 서버의 호스트 PC와 원격 PC, 클라이언트의 로컬 PC를 구분한다.
+        expected: 서버에서만 안정된 현재 방의 배치 완료자를 선택한다. 미배치·이전 방·실패한 Pending 방에는 반응하지 않는다. Logout 후 잔여 대상과 방 잠금 상태가 일치한다.
+      - action: 임시 설정을 복원하고 Farm 9마리를 참여시켜 E01을 반복한다. 공격 정상 종료와 Timeout, 배회·Alert·추적·공격 중 자신의 사망, 재빙의와 언로드를 확인한다.
+        expected: 양쪽 화면의 이동·방향·Montage·피해·사망이 일치한다. 공격 종료와 실패가 구분되고 유령 타격, 이전 Pawn 콜백, 타이머 누적이나 갱신에 따른 동시 정지가 없다.

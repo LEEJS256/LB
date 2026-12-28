@@ -223,12 +223,20 @@ void ULB_AttributeSet::HandleIncomingDamage(const FGameplayEffectModCallbackData
 		ASC->HasMatchingGameplayTag(TAG_State_Invincible))
 		return;   
 
-	SetHealth(FMath::Clamp(GetHealth() - Damage, 0.f, GetMaxHealth()));
+	const float OldHealth = GetHealth();
+	SetHealth(FMath::Clamp(OldHealth - Damage, 0.f, GetMaxHealth()));
+	const float NewHealth = GetHealth();
 
-	if (GetHealth() <= 0.f)
+	if (NewHealth <= 0.f)
 	{
 		SendDeathEvent(Data);
 		return;
+	}
+
+	// 서버에서 Health가 실제로 감소하고 살아남은 경우에만 원본 Context로 한 번 알림(HitReact 0 포함)
+	if (NewHealth < OldHealth && ASC->IsOwnerActorAuthoritative())
+	{
+		OnSurvivingDamage.Broadcast(Data.EffectSpec.GetContext());
 	}
 
 	// 살아있으면 피격 이벤트 → ULB_GA_HitReact (서버에서만 실행되는 경로)
