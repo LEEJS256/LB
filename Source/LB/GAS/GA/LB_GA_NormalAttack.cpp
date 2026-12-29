@@ -169,8 +169,10 @@ void ULB_GA_NormalAttack::OnMeleeHit(AActor* HitActor, const FHitResult& HitResu
 	}
 
 	// 피해 레벨 1 고정, 배율 = 판정 구간 배율. 계산은 GE의 ULB_ExecCalc_Damage
+	// 서버 근접 평타만 대상의 정면 방어(방패 반격 준비 자세) 판정에 진입한다
 	LBDamageUtility::ApplyHitDamage(GetAbilitySystemComponentFromActorInfo(), HitActor, HitDamage, DamageEffectClass,
-	                                1.f, 1.f, HitResult, GetAvatarActorFromActorInfo(), this);
+	                                1.f, 1.f, HitResult, GetAvatarActorFromActorInfo(), this,
+	                                /*bAllowFrontalGuard=*/true);
 }
 
 void ULB_GA_NormalAttack::GetProjectileDamageParams(TSubclassOf<UGameplayEffect>& OutFallbackEffect,

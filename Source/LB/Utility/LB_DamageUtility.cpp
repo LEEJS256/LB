@@ -5,6 +5,7 @@
 #include "GameFramework/Character.h"
 #include "GameplayEffect.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
+#include "GAS/GA/LB_GA_MonsterShieldCounter.h"
 #include "LB.h"
 #include "Subsystem/LB_HitStopSubsystem.h"
 #include "Utility/LB_DamageType.h"
@@ -85,6 +86,27 @@ namespace
 		CueParams.AggregatedSourceTags.AddTag(SoundTag.IsValid() ? SoundTag : TAG_Sound_SFX_Hit);
 		TargetASC->ExecuteGameplayCue(TAG_GameplayCue_HitSound, CueParams);
 	}
+
+	/**
+	 * 대상 ASC에 가드 태그가 있고, 현재 실행 중인 방패 반격 인스턴스가 Attacker의 정면 타격을 승인하면 그 인스턴스를 반환.
+	 * 태그만 있거나 실행이 승인하지 않으면 nullptr (기존 배율·피격 세기 유지)
+	 */
+	const ULB_GA_MonsterShieldCounter* FindApprovingFrontalGuard(UAbilitySystemComponent* TargetASC, const AActor* Attacker)
+	{
+		if (!TargetASC || !IsValid(Attacker) || !TargetASC->HasMatchingGameplayTag(TAG_State_Monster_Guarding))
+			return nullptr;
+
+		for (const FGameplayAbilitySpec& Spec : TargetASC->GetActivatableAbilities())
+		{
+			if (!Spec.IsActive() || !Cast<ULB_GA_MonsterShieldCounter>(Spec.Ability))
+				continue;
+
+			const ULB_GA_MonsterShieldCounter* Instance = Cast<ULB_GA_MonsterShieldCounter>(Spec.GetPrimaryInstance());
+			if (Instance && Instance->ShouldReduceFrontalHit(Attacker))
+				return Instance;
+		}
+		return nullptr;
+	}
 }
 
 bool LBDamageUtility::CanApplyDamage(const UAbilitySystemComponent* SourceASC,
@@ -115,7 +137,7 @@ bool LBDamageUtility::CanApplyDamage(const UAbilitySystemComponent* SourceASC,
 bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor* TargetActor,
                                      const FLB_DamageType& HitDamage, TSubclassOf<UGameplayEffect> FallbackEffect,
                                      float EffectLevel, float ExtraMultiplier, const FHitResult& HitResult,
-                                     AActor* EffectCauser, const UObject* LogContext)
+                                     AActor* EffectCauser, const UObject* LogContext, bool bAllowFrontalGuard)
 {
 	if (!SourceASC || !IsValid(TargetActor))
 		return false;
@@ -137,9 +159,22 @@ bool LBDamageUtility::ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor*
 	const bool bTargetInvincible = TargetASC->HasMatchingGameplayTag(TAG_State_Invincible);
 
 	// 피해량은 GE의 ULB_ExecCalc_Damage가 계산. 여기서는 배율만 넘긴다
-	const float Multiplier = HitDamage.DamageMultiplier * ExtraMultiplier;
+	float Multiplier = HitDamage.DamageMultiplier * ExtraMultiplier;
+	ELB_HitReactType HitReactType = HitDamage.HitReactType;
+
+	// 정면 방어: 명시적으로 허용된 호출(기본 근접공격)에서만, 가드 태그 + 활성 방패 반격 실행의 승인이 있을 때
+	if (bAllowFrontalGuard)
+	{
+		if (const ULB_GA_MonsterShieldCounter* Guard = FindApprovingFrontalGuard(TargetASC, SourceASC->GetAvatarActor()))
+		{
+			Multiplier *= Guard->GetFrontalDamageMultiplier();
+			// 피해는 주되 피격 리액션으로 준비 자세를 끊지 않는다
+			HitReactType = ELB_HitReactType::None;
+		}
+	}
+
 	ApplyEffect(SourceASC, TargetASC, EffectClass, EffectLevel, HitResult, EffectCauser, true, Multiplier,
-	            HitDamage.HitReactType);
+	            HitReactType);
 
 	// 추가 GE (경직, 넉백, 디버프 등)
 	for (const TSubclassOf<UGameplayEffect>& ExtraEffect : HitDamage.AdditionalEffects)

@@ -28,9 +28,11 @@ namespace LBDamageUtility
 	 * @param EffectLevel     GE 레벨 (스킬 레벨, 평타는 1)
 	 * @param ExtraMultiplier HitDamage 배율에 곱할 값 (스킬 레벨 배율, 평타는 1)
 	 * @param EffectCauser    Context의 EffectCauser (근접은 Avatar, 투사체는 투사체 액터)
+	 * @param bAllowFrontalGuard  true면 대상의 활성 방패 반격(ULB_GA_MonsterShieldCounter)이 정면 방어를 승인할 때
+	 *                            그 배율을 곱하고 피격 세기를 None으로 보낸다. 기본 근접공격만 true로 넘긴다
 	 */
 	LB_API bool ApplyHitDamage(UAbilitySystemComponent* SourceASC, AActor* TargetActor,
 							   const FLB_DamageType& HitDamage, TSubclassOf<UGameplayEffect> FallbackEffect,
 							   float EffectLevel, float ExtraMultiplier, const FHitResult& HitResult,
-							   AActor* EffectCauser, const UObject* LogContext);
+							   AActor* EffectCauser, const UObject* LogContext, bool bAllowFrontalGuard = false);
 }
