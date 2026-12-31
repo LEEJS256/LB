@@ -109,6 +109,18 @@ public:
 
 #pragma endregion  
 
+#pragma region Level
+	int32 GetCharacterLevel() const;
+
+	// 서버 전용. 경험치를 더하고, 필요량을 넘으면 레벨업까지 처리한다 (한 번에 여러 레벨도 가능)
+	UFUNCTION(BlueprintCallable, Category = "LB|Level")
+	void AddExp(float Amount);
+
+	// true면 레벨업할 때 체력과 스태미나를 가득 채운다
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Level")
+	bool bRefillOnLevelUp = true;
+#pragma endregion
+
 #pragma region Appearance
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -147,6 +159,14 @@ private:
 	bool bStartupApplied = false;
 
 	bool bProgressRestored = false;
+
+	// InitializePlayerDA에서 고른 직업 DA. 레벨업할 때 LevelStatTable을 다시 읽는 데 쓴다
+	UPROPERTY()
+	TObjectPtr<const ULB_PlayerDataAsset> CurrentPlayerData;
+
+	// 현재 Level의 DT 행으로 필요 경험치와 스탯(Base 값)을 맞춘다. 새 캐릭터, 세이브 로드, 레벨업이 모두 이 함수를 쓴다.
+	// 더하지 않고 덮어쓰므로 여러 번 불러도 값이 쌓이지 않고, 장비 GE로 더해진 값은 그대로 남는다
+	void ApplyLevelStats(bool bRefill);
 
 	// 이 PlayerState가 세이브의 현재 캐릭터를 쓸 수 있는지 (서버에서 로컬로 조종하는 플레이어 = 호스트/싱글)
 	bool CanUseLocalSave() const;

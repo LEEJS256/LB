@@ -7,10 +7,13 @@
 #include "Component/LB_SkillComponent.h"
 #include "Component/LB_ReviveComponent.h"
 #include "Data/LB_DA_ClassInfo.h"
+#include "Data/LB_DT_LevelExp.h"
+#include "Data/LB_DT_LevelStat.h"
 #include "Data/LB_PlayerDataAsset.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
+#include "Subsystem/LB_GISubsystem_Data.h"
 #include "Subsystem/LB_SaveSubsystem.h"
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Utility/LB_NativeGameplayTag.h"
@@ -101,6 +104,7 @@ void ALB_PlayerState::InitializePlayerDA()
 		return;
 
 	bStartupApplied = true;
+	CurrentPlayerData = PlayerDA;
 
 	GrantDefaultGA(PlayerDA);
 	ApplyDefaultAttributes(PlayerDA);
@@ -117,6 +121,95 @@ void ALB_PlayerState::InitializePlayerDA()
 
 	// DA의 기본 이름(Player_Name) 위에 세이브 캐릭터 이름을 덮는다
 	ApplySavedCharacterInfo();
+
+	// 레벨과 장비가 다 정해진 뒤에 그 레벨의 스탯을 넣는다. 세이브에는 체력이 없으므로 가득 찬 상태로 시작
+	ApplyLevelStats(true);
+}
+
+int32 ALB_PlayerState::GetCharacterLevel() const
+{
+	return AttributeSet ? FMath::Max(1, FMath::RoundToInt32(AttributeSet->Level.GetBaseValue())) : 1;
+}
+
+void ALB_PlayerState::ApplyLevelStats(bool bRefill)
+{
+	if (!HasAuthority() || !AttributeSet || !AbilitySystemComponent)
+		return;
+
+	const int32 Level = GetCharacterLevel();
+
+	// 필요 경험치는 세이브 값보다 DT가 우선. 나중에 표를 고쳐도 옛 세이브에 바로 반영된다
+	const ULB_GISubsystem_Data* DataSubsystem = ULB_GISubsystem_Data::Get_Subsystem_Data(this);
+	if (const FLB_DT_LevelExp* ExpRow = DataSubsystem ? DataSubsystem->FindLevelExpRow(Level) : nullptr)
+		AttributeSet->SetMaxExp(ExpRow->ExpToNext);
+
+	const UDataTable* StatTable = CurrentPlayerData ? CurrentPlayerData->LevelStatTable.Get() : nullptr;
+	const FLB_DT_LevelStat* StatRow = StatTable
+		? StatTable->FindRow<FLB_DT_LevelStat>(FName(*FString::FromInt(Level)), TEXT("ApplyLevelStats"), false)
+		: nullptr;
+
+	if (StatRow)
+	{
+		AttributeSet->SetMaxHealth(StatRow->MaxHealth);
+		AttributeSet->SetMaxStamina(StatRow->MaxStamina);
+		AttributeSet->SetAttack(StatRow->Attack);
+		AttributeSet->SetArmor(StatRow->Armor);
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PS] %s: 레벨 %d 스탯 행이 없어 기존 스탯 유지 (DA의 LevelStatTable 확인)"),
+			*GetNameSafe(CurrentPlayerData), Level);
+	}
+
+	// 테이블이 없으면 DA의 시작 체력을 그대로 둔다. 쓰러진 상태에서는 체력을 채우지 않는다 (부활 GA가 담당)
+	if (!StatRow || !bRefill || AbilitySystemComponent->HasMatchingGameplayTag(TAG_State_Death))
+		return;
+
+	AttributeSet->SetHealth(AttributeSet->GetMaxHealth());
+	AttributeSet->SetStamina(AttributeSet->GetMaxStamina());
+}
+
+void ALB_PlayerState::AddExp(float Amount)
+{
+	if (!HasAuthority() || !bStartupApplied || !AttributeSet || Amount <= 0.f)
+		return;
+
+	const int32 OldLevel = GetCharacterLevel();
+	const ULB_GISubsystem_Data* DataSubsystem = ULB_GISubsystem_Data::Get_Subsystem_Data(this);
+	const FLB_DT_LevelExp* Row = DataSubsystem ? DataSubsystem->FindLevelExpRow(OldLevel) : nullptr;
+	if (!Row)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PS] DT_LevelExp에 레벨 %d 행이 없어 경험치를 주지 못함"), OldLevel);
+		return;
+	}
+
+	int32 NewLevel = OldLevel;
+	int32 GainedSkillPoints = 0;
+	float NewExp = AttributeSet->Exp.GetBaseValue() + Amount;
+
+	while (Row->ExpToNext > 0.f && NewExp >= Row->ExpToNext)
+	{
+		const FLB_DT_LevelExp* NextRow = DataSubsystem->FindLevelExpRow(NewLevel + 1);
+		if (!NextRow)
+			break;	// 최대 레벨
+
+		NewExp -= Row->ExpToNext;
+		GainedSkillPoints += NextRow->SkillPoints;
+		++NewLevel;
+		Row = NextRow;
+	}
+
+	if (NewLevel > OldLevel)
+	{
+		AttributeSet->SetLevel(NewLevel);
+		ApplyLevelStats(bRefillOnLevelUp);
+
+		if (SkillComponent)
+			SkillComponent->AddSkillPoints(GainedSkillPoints);
+	}
+
+	// 최대 레벨에서는 바가 가득 찬 상태로 멈춘다
+	AttributeSet->SetExp(FMath::Min(NewExp, Row->ExpToNext));
 }
 
 bool ALB_PlayerState::CanUseLocalSave() const
