@@ -8,6 +8,8 @@
 #include "Abilities/GameplayAbility.h"
 #include "LB_PlayerDataAsset.generated.h"
 
+class UDataTable;
+
 USTRUCT(BlueprintType)
 struct FLB_StartupItem
 {
@@ -72,6 +74,13 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stats|Progression")
 	float Gold = 0.f;
+
+	/**
+	 * 이 직업의 레벨별 스탯 (DT_LevelStat_Rogue 등).
+	 * 지정하면 MaxHealth / MaxStamina / Attack / Armor는 위아래의 DA 값 대신 현재 레벨 행의 값을 쓴다.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stats|Progression", meta = (RequiredAssetDataTags = "RowStructure=/Script/LB.LB_DT_LevelStat"))
+	TObjectPtr<UDataTable> LevelStatTable;
 
 	//  전투 스탯
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stats|Combat")

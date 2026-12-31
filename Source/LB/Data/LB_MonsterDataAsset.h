@@ -41,6 +41,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stats|Combat")
 	float Armor = 5.f;
 
+	// 처치 경험치 (고정값). 파티원이 몇 명이든 각자 이 값을 그대로 받는다. 0이면 지급하지 않음
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stats|Reward", meta = (ClampMin = "0"))
+	float ExpReward = 10.f;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Tags")
 	FGameplayTag TeamTag;
 
