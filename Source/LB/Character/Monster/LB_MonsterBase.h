@@ -132,6 +132,10 @@ private:
 	// 서버 전용: 최초 사망 시 한 번만 Loot 추첨 후 DropItem 생성. 실패해도 재추첨하지 않음
 	void SpawnDeathLoot();
 
+	// 서버 전용: 게임에 있는 모든 플레이어에게 MonsterData의 고정 경험치를 각각 지급
+	// TryNotifyDefeated에서 bDefeatNotified 가드 뒤에 한 번만 호출된다
+	void GrantDefeatExp() const;
+
 	// 복제된 State.Death 구독 (표시 측 시체 충돌 해제용)
 	void BindDeathTagEvent();
 	void UnbindDeathTagEvent();

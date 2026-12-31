@@ -11,6 +11,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameStateBase.h"
 #include "Controller/LB_PlayerController.h"
 #include "Data/LB_MonsterDataAsset.h"
 #include "Data/Loot/LB_LootTableDataAsset.h"
@@ -22,6 +23,7 @@
 #include "GAS/Attribute/LB_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Object/Item/LB_DropItem.h"
+#include "PlayerState/LB_PlayerState.h"
 #include "Subsystem/LB_DMGFontManager.h"
 #include "Subsystem/LB_GISubsystem_Data.h"
 #include "UI/LB_MonsterHPBar.h"
@@ -357,7 +359,31 @@ void ALB_MonsterBase::TryNotifyDefeated(const FOnAttributeChangeData& Data)
 	BeginDeathLifecycle();
 	// 드롭은 사망 신호보다 먼저 한 번만 시도. 실패해도 사망/Exit 처리는 계속 진행
 	SpawnDeathLoot();
+	GrantDefeatExp();
 	OnMonsterDefeated.Broadcast(this);
+}
+
+void ALB_MonsterBase::GrantDefeatExp() const
+{
+	if (!HasAuthority() || !MonsterData || MonsterData->ExpReward <= 0.f)
+	{
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	const AGameStateBase* GameState = World ? World->GetGameState() : nullptr;
+	if (!GameState)
+	{
+		return;
+	}
+
+	for (APlayerState* PS : GameState->PlayerArray)
+	{
+		if (ALB_PlayerState* LB_PS = Cast<ALB_PlayerState>(PS))
+		{
+			LB_PS->AddExp(MonsterData->ExpReward);
+		}
+	}
 }
 
 void ALB_MonsterBase::SpawnDeathLoot()
