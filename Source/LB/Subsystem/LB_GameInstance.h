@@ -24,6 +24,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "LB|Data")
 	TSoftObjectPtr<UDataTable> MasterSkillTable;
 
+	// 전 직업 공용 경험치 테이블 (DT_LevelExp)
+	UPROPERTY(EditDefaultsOnly, Category = "LB|Data", meta = (RequiredAssetDataTags = "RowStructure=/Script/LB.LB_DT_LevelExp"))
+	TSoftObjectPtr<UDataTable> LevelExpTable;
+
 	UPROPERTY(EditDefaultsOnly, Category = "LB|Data")
 	TSoftObjectPtr<UDataTable> CameraShakeData;
 
