@@ -13,6 +13,7 @@ class UDataTable;
 class ULB_DA_ItemInfo;
 struct FLB_DT_MasterItem;
 struct FLB_DT_MasterSkill;
+struct FLB_DT_LevelExp;
 
 UCLASS()
 class LB_API ULB_GISubsystem_Data : public UGameInstanceSubsystem
@@ -25,6 +26,9 @@ public:
 	const FLB_DT_MasterItem*		FindItemRow(FName ItemCode) const;
 	const FLB_DT_WeaponInformation* FindWeaponRow(const FGameplayTag& WeaponTag) const;
 	const FLB_DT_MasterSkill*		FindSkillRow(FName SkillCode) const;
+
+	// 레벨 행. 없으면 nullptr (최대 레벨 다음을 물어볼 때도 쓰므로 경고를 찍지 않는다)
+	const FLB_DT_LevelExp*			FindLevelExpRow(int32 Level) const;
 	
 	static ULB_GISubsystem_Data* Get_Subsystem_Data(const UObject* WorldContext);
 	
@@ -42,4 +46,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UDataTable> MasterSkillTable;
+
+	UPROPERTY()
+	TObjectPtr<UDataTable> LevelExpTable;
 };

@@ -5,6 +5,7 @@
 #include "Data/LB_DT_MasterItem.h"
 #include "LB_GameInstance.h"
 #include "Data/LB_DT_MasterSkill.h"
+#include "Data/LB_DT_LevelExp.h"
 
 void ULB_GISubsystem_Data::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -15,9 +16,15 @@ void ULB_GISubsystem_Data::Initialize(FSubsystemCollectionBase& Collection)
 		MasterItemTable = GI->MasterItemTable.LoadSynchronous();
 		WeaponInfoTable = GI->WeaponInfoTable.LoadSynchronous();
 		MasterSkillTable = GI->MasterSkillTable.LoadSynchronous();
+		LevelExpTable = GI->LevelExpTable.LoadSynchronous();
 	}
 	ensureMsgf(MasterItemTable, TEXT("BP_GameInstance에 MasterItemTable 지정 필요"));
 	ensureMsgf(MasterSkillTable, TEXT("BP_GameInstance에 MasterSkillTable 지정 필요"));
+
+	if (!LevelExpTable)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("BP_GameInstance에 LevelExpTable 지정 필요 - 경험치를 받을 수 없음"));
+	}
 }
 
 const FLB_DT_MasterItem* ULB_GISubsystem_Data::FindItemRow(FName ItemCode) const
@@ -49,6 +56,13 @@ const FLB_DT_MasterSkill* ULB_GISubsystem_Data::FindSkillRow(FName SkillCode) co
 	if (!MasterSkillTable || SkillCode.IsNone())
 		return nullptr;
 	return MasterSkillTable->FindRow<FLB_DT_MasterSkill>(SkillCode, TEXT("FindSkillRow"));
+}
+
+const FLB_DT_LevelExp* ULB_GISubsystem_Data::FindLevelExpRow(int32 Level) const
+{
+	if (!LevelExpTable || Level <= 0)
+		return nullptr;
+	return LevelExpTable->FindRow<FLB_DT_LevelExp>(FName(*FString::FromInt(Level)), TEXT("FindLevelExpRow"), false);
 }
 
 ULB_GISubsystem_Data* ULB_GISubsystem_Data::Get_Subsystem_Data(const UObject* WorldContext)
