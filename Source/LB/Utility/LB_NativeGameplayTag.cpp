@@ -266,6 +266,14 @@ UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Equip_Accessory,   "Equip.Accessory",   "장�
 
 #pragma region Combo
 UE_DEFINE_GAMEPLAY_TAG(TAG_Combo_None, "Combo.None");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Combo_Start_Dash, "Combo.Start.Dash", "콤보 시작점: 대쉬 중 공격 입력 (FromState 전용)");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Combo_Start_Air, "Combo.Start.Air", "콤보 시작점: 공중 공격 입력 (FromState 전용)");
+
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Combo_Dash_D1, "Combo.Dash.D1", "대쉬공격");
+
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Combo_Air_A1, "Combo.Air.A1", "점프공격 1타");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Combo_Air_A2, "Combo.Air.A2", "점프공격 2타");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Combo_Air_A3, "Combo.Air.A3", "점프공격 3타");
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Combo_Left_L1, "Combo.Left.L1");
 UE_DEFINE_GAMEPLAY_TAG(TAG_Combo_Left_L2, "Combo.Left.L2");
