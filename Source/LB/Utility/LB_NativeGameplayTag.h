@@ -9,6 +9,7 @@
 LB_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Dash);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_HitStop);	// 히트스톱 (서버가 피격 대상 ASC에서 Execute → 클라에서 ULB_GCN_HitStop)
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_HitSound);	// 타격음 (서버가 피격 대상 ASC에서 Execute → 각 클라에서 ULB_GCN_HitSound)
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Monster_Stomp_Telegraph);	// 착지 충격파 예고 범위 (Location = 지면 중심, RawMagnitude = 반경). ULB_GA_MonsterStomp가 Add/Remove
 #pragma endregion
 
 #pragma region CameraShake
@@ -162,6 +163,7 @@ UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Skill);
 // 몬스터 전용 스킬 쿨타임 부모. 각 스킬 쿨타임 GE는 이 하위의 고유 태그를 GrantedTags로 부여
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Monster);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Monster_ShieldCounter);	// SkeletonGuardian 방패 반격
+UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Monster_CryptGuardStomp);	// CryptGuardZombie 착지 충격파
 #pragma endregion
 
 #pragma region Input

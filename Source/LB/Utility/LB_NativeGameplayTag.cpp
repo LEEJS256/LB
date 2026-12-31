@@ -7,6 +7,7 @@
 UE_DEFINE_GAMEPLAY_TAG(TAG_GameplayCue_Dash, "GameplayCue.Dash");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_HitStop, "GameplayCue.HitStop", "히트스톱 (명중 순간 애니 일시 감속)");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_HitSound, "GameplayCue.HitSound", "타격음 (명중 지점에서 재생)");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_Monster_Stomp_Telegraph, "GameplayCue.Monster.Stomp.Telegraph", "착지 충격파 예고 범위 (Location = 중심, RawMagnitude = 반경)");
 #pragma endregion
 
 #pragma region CameraShake
@@ -149,6 +150,7 @@ UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Data_HitReact, "Data.HitReact", "피격 세�
 UE_DEFINE_GAMEPLAY_TAG(TAG_Cooldown_Skill, "Cooldown.Skill");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Monster, "Cooldown.Monster", "몬스터 전용 스킬 쿨타임 부모");
 UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Monster_ShieldCounter, "Cooldown.Monster.ShieldCounter", "SkeletonGuardian 방패 반격 쿨타임");
+UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Monster_CryptGuardStomp, "Cooldown.Monster.CryptGuardStomp", "CryptGuardZombie 착지 충격파 쿨타임");
 #pragma endregion
 
 #pragma region Input
